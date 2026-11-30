@@ -10,7 +10,7 @@ elif command -v batcat &>/dev/null; then
   export PAGER='batcat --plain'
   export MANPAGER='sh -c "col -bx | batcat -l man -p"'
 fi
-export BAT_THEME='tokyonight_night'
+export BAT_THEME='TwoDark'
 
 # ── eza ───────────────────────────────────────────────────────────────────────
 # Symbols Nerd Font Mono glyphs fill the cell edge-to-edge, so the default
