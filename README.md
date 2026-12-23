@@ -229,6 +229,39 @@ expected variables. Add whatever your workflow needs.
 
 ---
 
+## Better Stack CLI
+
+`chezmoi apply` installs the [Better Stack CLI](https://betterstack.com/docs/cli/)
+into `~/.local/bin/betterstack` on macOS and Linux, with the official installer
+(`home/run_onchange_after_install-betterstack.sh`). The installer verifies the
+SHA-256 checksum of the download. It needs no `sudo`.
+
+**Give the token to one command.** Keep the API token in Bitwarden Secrets
+Manager as `BETTERSTACK_API_TOKEN`. Do not export it in `secrets.zsh`, and do not
+use `betterstack signin`: it saves a sign-in with all the rights of your user.
+
+```sh
+# zsh, with the helper from conf.d/bws.zsh
+BETTERSTACK_API_TOKEN="$(bws-show BETTERSTACK_API_TOKEN)" betterstack whoami
+
+# scripts and agents, without the helper
+BETTERSTACK_API_TOKEN="$(bws secret list -o json |
+  jq -r '.[] | select(.key == "BETTERSTACK_API_TOKEN") | .value')" \
+  betterstack monitor list --non-interactive --json
+```
+
+- Use a read-only global API token. Better Stack then rejects all changes.
+  `whoami` does not work with a team API token.
+- Do not use `--show-secrets`. It prints tokens and passwords in full.
+- With a token that can write, the CLI can also make paid servers and databases.
+- Do not use the CLI to change a resource that OpenTofu or Terraform manages.
+
+**Update.** The CLI updates itself. To update it immediately, run
+`betterstack update`. To stop the automatic updates, set
+`BETTERSTACK_NO_AUTOUPDATE=1`.
+
+---
+
 ## Updating Dotfiles
 
 ```sh

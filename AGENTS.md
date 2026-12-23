@@ -236,3 +236,15 @@ or extract secrets from old configs. Don't add a removal step — back up, don't
   works. Otherwise run `agent-browser install --with-deps` once by hand.
 - The rules repo (`rules/common/browser.md`) and the skills repo
   (`bk-agent-browser`) tell agents when and how to use it.
+
+## Better Stack CLI
+
+- `home/run_onchange_after_install-betterstack.sh` runs the official installer
+  (`betterstack.sh`), which verifies SHA-256. It runs again only when the script
+  changes. The CLI updates itself; `betterstack update` does it immediately.
+- `SHA256SUMS.sig` exists, but Better Stack publishes no public key for it.
+- Keep `BETTERSTACK_NO_MODIFY_PATH=1`: without it, the installer can edit
+  `.zshrc`, `.bashrc` and `.profile`.
+- The token is an on-demand secret (`BETTERSTACK_API_TOKEN` in `bws`). Give it to
+  one command only. Do not use `betterstack signin`. Usage: `README.md`.
+- Do not install the Better Stack MCP server or agent skills from this repo.
