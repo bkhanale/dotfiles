@@ -241,10 +241,14 @@ or extract secrets from old configs. Don't add a removal step — back up, don't
 
 - `home/run_onchange_after_install-betterstack.sh` runs the official installer
   (`betterstack.sh`), which verifies SHA-256. It runs again only when the script
-  changes. The CLI updates itself; `betterstack update` does it immediately.
-- `SHA256SUMS.sig` exists, but Better Stack publishes no public key for it.
+  changes.
+- `dot_zshenv` sets `BETTERSTACK_NO_AUTOUPDATE=1`. The checksum is on the same
+  host as the binary, and `SHA256SUMS.sig` has no published public key, so a
+  person decides on each update. Agents: do not run `betterstack update` unasked.
 - Keep `BETTERSTACK_NO_MODIFY_PATH=1`: without it, the installer can edit
   `.zshrc`, `.bashrc` and `.profile`.
-- The token is an on-demand secret (`BETTERSTACK_API_TOKEN` in `bws`). Give it to
-  one command only. Do not use `betterstack signin`. Usage: `README.md`.
+- Two on-demand secrets in `bws`: `BETTERSTACK_API_TOKEN` (read-only, default)
+  and `BETTERSTACK_WRITE_TOKEN` (only for a change that the user or the task asks
+  for). Give a token to one command only. Do not use `betterstack signin`.
+  Usage: `README.md`.
 - Do not install the Better Stack MCP server or agent skills from this repo.

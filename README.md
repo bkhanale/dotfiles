@@ -236,29 +236,46 @@ into `~/.local/bin/betterstack` on macOS and Linux, with the official installer
 (`home/run_onchange_after_install-betterstack.sh`). The installer verifies the
 SHA-256 checksum of the download. It needs no `sudo`.
 
-**Give the token to one command.** Keep the API token in Bitwarden Secrets
-Manager as `BETTERSTACK_API_TOKEN`. Do not export it in `secrets.zsh`, and do not
-use `betterstack signin`: it saves a sign-in with all the rights of your user.
+**Tokens.** Bitwarden Secrets Manager has two global API tokens:
+
+| Secret | Access | Use |
+|---|---|---|
+| `BETTERSTACK_API_TOKEN` | Read only | The default, for all commands that read |
+| `BETTERSTACK_WRITE_TOKEN` | Read and write | Only for a change that you decided to make |
+
+The CLI reads the token from the variable `BETTERSTACK_API_TOKEN` in both cases.
+Give it to one command only. Do not export it in `secrets.zsh`, and do not use
+`betterstack signin`: it saves a sign-in with all the rights of your user.
 
 ```sh
-# zsh, with the helper from conf.d/bws.zsh
+# read (zsh, with the helper from conf.d/bws.zsh)
 BETTERSTACK_API_TOKEN="$(bws-show BETTERSTACK_API_TOKEN)" betterstack whoami
 
-# scripts and agents, without the helper
+# write: the same variable, but the value of the write token
+BETTERSTACK_API_TOKEN="$(bws-show BETTERSTACK_WRITE_TOKEN)" \
+  betterstack incident acknowledge 123456789
+```
+
+Scripts and agents do not have the helper. Set `key` to the applicable secret:
+
+```sh
+key=BETTERSTACK_API_TOKEN
 BETTERSTACK_API_TOKEN="$(bws secret list -o json |
-  jq -r '.[] | select(.key == "BETTERSTACK_API_TOKEN") | .value')" \
+  jq -r --arg k "$key" '.[] | select(.key == $k) | .value')" \
   betterstack monitor list --non-interactive --json
 ```
 
-- Use a read-only global API token. Better Stack then rejects all changes.
-  `whoami` does not work with a team API token.
 - Do not use `--show-secrets`. It prints tokens and passwords in full.
-- With a token that can write, the CLI can also make paid servers and databases.
+- With the write token, the CLI can also make paid servers and databases.
 - Do not use the CLI to change a resource that OpenTofu or Terraform manages.
 
-**Update.** The CLI updates itself. To update it immediately, run
-`betterstack update`. To stop the automatic updates, set
-`BETTERSTACK_NO_AUTOUPDATE=1`.
+**Update.** The automatic update is off (`BETTERSTACK_NO_AUTOUPDATE=1` in
+`dot_zshenv`), because the checksum is on the same host as the binary. To update
+the CLI when you decide to do so:
+
+```sh
+betterstack update
+```
 
 ---
 
