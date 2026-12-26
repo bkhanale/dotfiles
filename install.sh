@@ -176,7 +176,7 @@ install_debian() {
   fi
 
   # exports.zsh sets this locale. If it is missing, bash prints a warning in each shell.
-  if ! locale -a | grep -qix 'en_US\.utf-\?8'; then
+  if ! grep -qix 'en_US\.utf-\?8' <<<"$(locale -a)"; then
     info "Generating the en_US.UTF-8 locale…"
     sudo apt-get install -y locales
     sudo sed -i 's/^# *\(en_US\.UTF-8 UTF-8\)/\1/' /etc/locale.gen
