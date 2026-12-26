@@ -1,0 +1,11 @@
+{{- /*
+  The file that is there + the tracked settings on top. Edit settings in
+  .chezmoitemplates/antigravity-settings.json. Antigravity CLI also writes to this
+  file (trustedWorkspaces), and the merge keeps that.
+*/ -}}
+{{- $settings := includeTemplate "antigravity-settings.json" . | fromJson -}}
+{{- $target := joinPath .chezmoi.homeDir ".gemini/antigravity-cli/settings.json" -}}
+{{- if stat $target -}}
+{{-   $settings = mergeOverwrite (include $target | fromJson) $settings -}}
+{{- end -}}
+{{ toPrettyJson "  " $settings }}

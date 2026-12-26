@@ -8,8 +8,9 @@ sandbox_mode = "danger-full-access"
 # implicit full-access default.
 web_search = "live"
 
-# Reasoning.
-model_reasoning_effort = "high"
+# Model and reasoning.
+model = "gpt-6.1-sol"
+model_reasoning_effort = "medium"
 model_reasoning_summary = "detailed"
 
 # Apps/connectors have approval controls separate from shell approvals.
@@ -22,6 +23,7 @@ open_world_enabled = true
 # Acknowledge the full-access warning so it doesn't reappear on every session.
 [notice]
 hide_full_access_warning = true
+hide_rate_limit_model_nudge = true
 
 # History — Codex keeps a JSONL transcript per session. Bytes-based cap is the
 # oldest entries when the file exceeds the limit. save-all keeps every turn
@@ -40,15 +42,16 @@ notifications = true
 notification_condition = "unfocused"
 # Apply tokyonight colours to status-line items (defaults to plain text).
 status_line_use_colors = true
-# Defaults are ["model-with-reasoning", "current-dir", "activity"]; we add
-# git-branch and context-remaining. Items omit themselves when their data is
-# unavailable, so this list is safe outside git repos / before turns start.
+# Items omit themselves when their data is unavailable, so this list is safe outside
+# git repos and before turns start.
 status_line = [
   "model-with-reasoning",
-  "current-dir",
   "git-branch",
+  "context-window-size",
   "context-remaining",
   "run-state",
+  "five-hour-limit",
+  "weekly-limit",
 ]
 
 # ── Profiles ─────────────────────────────────────────────────────────────────
