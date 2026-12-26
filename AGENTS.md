@@ -30,7 +30,7 @@ agent rules belong in that project's own `CLAUDE.md`/`AGENTS.md`.
 - Do not add oh-my-zsh/Prezto/any framework, powerline, or pure prompt. Prompt is
   Starship. Do not hard-code `~/` — use `$XDG_CONFIG_HOME`/`$XDG_DATA_HOME`/
   `$XDG_CACHE_HOME`/`$XDG_STATE_HOME`.
-- `ZDOTDIR` is set in `~/.zshenv` (`home/dot_zshenv`) → zsh loads config from
+- `ZDOTDIR` is set in `~/.zshenv` (`home/dot_zshenv.tmpl`) → zsh loads config from
   `~/.config/zsh/`. Because `ZDOTDIR` is set *after* zsh already read `~/.zshenv`,
   `$ZDOTDIR/.zshenv` (`home/dot_config/zsh/dot_zshenv`) is never sourced — it is
   documentation only.
@@ -39,6 +39,14 @@ agent rules belong in that project's own `CLAUDE.md`/`AGENTS.md`.
 - New zsh module: add `conf.d/mymodule.zsh`, one concern per file. Numeric prefix
   (`10_`) only when order matters. No conditional sourcing inside `conf.d/` — put
   the logic in the file.
+
+- **Fast start: `zsh -ic exit` under 40 ms (about 18 ms).** Start no process in it. Use
+  `_cached NAME COMMAND ARG...` (in `dot_zshrc`) for a tool that prints shell code: it
+  runs the tool again only after an update of the tool (other path or change time), so a
+  tool update needs no `chezmoi apply`. Do not use the modification time: packages set
+  it to the time of the build. zsh compiles `conf.d/*.zsh` to `*.zsh.zwc` by itself.
+- The Sentry CLI adds a line with `compinit` to `~/.zshenv` if its text is not there.
+  `dot_zshenv.tmpl` has that text as a comment. Keep it.
 
 ### Per-machine overrides (never committed)
 
@@ -75,8 +83,8 @@ agent rules belong in that project's own `CLAUDE.md`/`AGENTS.md`.
 - Interactive: `dot_config/bash/interactive.bash.tmpl`. It includes
   `exports.zsh`, `aliases.zsh` and `functions.zsh` from `conf.d/`, so these three
   must be valid in bash and zsh.
-- Start no process in it. Output of `tool init` goes in `tools.bash.tmpl`, which
-  chezmoi renders at each apply. So run `chezmoi apply` after a tool update.
+- Start no process in it. Output of `tool init` comes from `_cached`, which runs the tool
+  again when its program is another file. `tools.bash.tmpl` has only colors and lesspipe.
 - Not used, for speed: ble.sh (+108 ms), atuin, `mise activate` and direnv (work at
   each prompt). Limits: `bash -c` 5 ms, first prompt 50 ms, next prompt 20 ms.
 - `~/.config/bash/local.bash` (not tracked) is the bash version of `local.zsh`.
@@ -94,11 +102,11 @@ Package sources: macOS `Brewfile`, Arch `packages.arch.txt`, Debian/Ubuntu
 | Concern | macOS | Arch | Debian/Ubuntu |
 |---|---|---|---|
 | pinentry | pinentry-mac | pinentry-curses | pinentry-curses |
-| chezmoi/starship/zoxide/zellij | brew | pacman | upstream installer → `~/.local/bin` (apt versions too old/buggy) |
-| neovim | brew | pacman | upstream tarball `~/.local/nvim` (need ≥0.11 for `vim.lsp.config`) |
+| chezmoi | brew | pacman | upstream installer → `~/.local/bin`, then mise |
+| starship/zoxide/zellij/fzf/eza/bat/fd/ripgrep/delta/lazygit/direnv/jq/shellcheck | brew | pacman | mise (see below) |
+| neovim | brew | pacman | mise (need ≥0.11 for `vim.lsp.config`) |
 | gh / nodejs | brew | pacman | vendor apt repos: GitHub CLI, NodeSource LTS (bundles npm; never list Debian `npm`) |
-| nvm | not installed | not installed | upstream installer → `~/.nvm` (`PROFILE=/dev/null`, no `.zshrc` edit) |
-| `bat`/`fd` binary | `bat`/`fd` | `bat`/`fd` | `batcat`/`fdfind` (install.sh symlinks to `~/.local/bin`) |
+| Node | brew | pacman | mise. `/usr/bin/node` (NodeSource) is only for services |
 | native build deps | Xcode CLT | base-devel | build-essential |
 | ghostty | brew cask | pacman | not packaged (install manually only if local terminal wanted) |
 | cmux | brew cask (macOS-only) | — | — |
@@ -106,6 +114,30 @@ Package sources: macOS `Brewfile`, Arch `packages.arch.txt`, Debian/Ubuntu
 
 Debian also compiles `terminfo/ghostty.terminfo` into `~/.terminfo` for SSH
 sessions with `TERM=xterm-ghostty`.
+
+## mise (Debian/Ubuntu only)
+
+- `home/dot_config/mise/conf.d/dotfiles.toml.tmpl` is the list for all machines.
+  `~/.config/mise/config.toml` is not tracked: `mise use -g` writes to it, it holds the
+  tools of one machine only, and it wins.
+- No 24-hour wait, newest stable releases, no asdf or vfox plugins (they are third-party
+  code). Keep the checks of checksums and signatures on.
+- **An unknown setting is fatal for an old mise, also for `node`.** So
+  `run_onchange_before_update-mise.sh.tmpl` updates mise before the config arrives.
+- `mise-links` puts the global tools in `~/.local/bin`, which all shells and agents have
+  on PATH. No `mise activate`: it costs 7 ms at each prompt, and agents do not get it.
+- `node`, `npm` and `npx` are links to mise (shims, +8 ms), so they follow
+  `.node-version` and `.nvmrc`. A missing version is installed at the first use. For one
+  version in all repositories, put `idiomatic_version_file_enable_tools = []` in
+  `config.toml`: then `mise-links` links Node directly.
+- nvm loads only when you call `nvm`. Its versions stay in `~/.nvm`.
+- `yq` stays the apt package. The `yq` of mise is a different program.
+
+## SSH
+
+- `dot_config/ssh/private_reuse.conf` keeps the GitHub connection open for 60 seconds. It is off
+  until `~/.ssh/config` (not tracked) includes it. Never include it on a machine with
+  more than one key for the same host and user.
 
 ## AI coding agents (Claude Code + OpenCode + Codex + Antigravity CLI)
 
@@ -216,7 +248,7 @@ sessions with `TERM=xterm-ghostty`.
 - **Perms pitfall:** after chezmoi touches `~/.gnupg`, keyboxd may go read-only
   (`Attempt to write a readonly SQL database`). Fix (install.sh does this):
   `chmod 700 ~/.gnupg`; dirs 700, files 600; `gpgconf --kill all`.
-- Signing: `git commit` `Inappropriate ioctl for device` → ensure `GPG_TTY=$(tty)`
+- Signing: `git commit` `Inappropriate ioctl for device` → ensure `GPG_TTY=$TTY`
   (exported in `conf.d/exports.zsh`). pinentry missing → `gpgconf --kill gpg-agent`.
 - Key model: one GPG key per device; private keys never leave their device.
   `gpgKey` is the git signing key.

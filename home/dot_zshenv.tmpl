@@ -1,0 +1,25 @@
+# ~/.zshenv: first file zsh reads for ANY session (login, interactive, script).
+# Sets ZDOTDIR to redirect zsh to XDG config dir, plus all env vars that must
+# be available before .zshrc runs (XDG, etc.).
+
+# ── XDG Base Directory Specification ─────────────────────────────────────────
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+
+# ── PATH ─────────────────────────────────────────────────────────────────────
+# ~/.local/bin is first: mise-links puts Node and the other tools there, so all
+# shells and all agents find them. The mise shims are last: they supply only
+# commands that a repository pins or that `npm install -g` adds.
+typeset -U path
+path=("$HOME/.local/bin" $path "$XDG_DATA_HOME/mise/shims")
+export PATH
+
+# ── ZDOTDIR: redirect zsh to load configs from ~/.config/zsh/ ────────────────
+# Must come after XDG_CONFIG_HOME is set.
+export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
+
+# The Sentry CLI adds the next line to this file if the text is not in it. The line
+# runs compinit a second time (13 ms). .zshrc sets this fpath, so keep it a comment.
+# fpath=("{{ .chezmoi.homeDir }}/.local/share/zsh/site-functions" $fpath); if [[ -o interactive ]]; then if ! (( $+functions[compdef] )); then autoload -Uz compinit; compinit; fi; autoload -Uz _sentry; compdef _sentry sentry; fi

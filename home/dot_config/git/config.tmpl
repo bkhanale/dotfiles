@@ -14,6 +14,8 @@
 	excludesfile  = ~/.config/git/ignore
 	pager         = delta
 	whitespace    = trailing-space,space-before-tab
+	# `git status` in a repository with 39000 files: 35 ms in place of 69 ms.
+	untrackedCache = true
 
 [init]
 	defaultBranch = main

@@ -30,7 +30,7 @@ export LC_ALL='en_US.UTF-8'
 [[ -d "$HOME/.opencode/bin" ]] && export PATH="$HOME/.opencode/bin:$PATH"
 
 # ── GPG ───────────────────────────────────────────────────────────────────────
-export GPG_TTY="$(tty)"
+export GPG_TTY=$TTY
 
 # ── Homebrew (Apple Silicon path first) ───────────────────────────────────────
 if [[ -x /opt/homebrew/bin/brew ]]; then

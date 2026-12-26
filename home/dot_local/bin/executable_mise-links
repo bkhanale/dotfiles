@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# mise-links: put the global mise tools in ~/.local/bin. Run it after `mise install`
+# or `mise upgrade`.
+#
+# A link starts the tool directly and needs no change of PATH. A mise shim needs 8 ms
+# more for each start. Node gets the shim if it must follow the version files of the
+# repositories (idiomatic_version_file_enable_tools).
+set -euo pipefail
+
+bin=$HOME/.local/bin
+installs=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/installs
+cd "$HOME"
+PATH=$bin:$PATH
+
+# mv replaces a link in one step, so a program that starts at this moment finds it.
+link() {
+  [[ $(readlink "$bin/$2" || true) != "$1" ]] || return 0
+  ln -s "$1" "$bin/.$2.$$"
+  mv -fT "$bin/.$2.$$" "$bin/$2"
+}
+
+directories=$(mise bin-paths)
+[[ -n $directories ]] || exit 0
+shims=$(mise settings get idiomatic_version_file_enable_tools)
+while read -r directory; do
+  for file in "$directory"/*; do
+    [[ -f $file && -x $file ]] || continue
+    if [[ $directory == "$installs"/node/* && $shims == *node* ]]; then
+      link mise "${file##*/}"
+    else
+      link "$file" "${file##*/}"
+    fi
+  done
+done <<<"$directories"
+
+# A tool that is no longer in the config leaves a link to nothing.
+find "$bin" -maxdepth 1 -xtype l -lname "$installs/*" -delete

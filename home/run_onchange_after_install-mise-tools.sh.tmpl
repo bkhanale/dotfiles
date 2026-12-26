@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Install the tools of the mise config and link them into ~/.local/bin. The daily
+# update job upgrades them later.
+# Config: {{ include "dot_config/mise/conf.d/dotfiles.toml.tmpl" | sha256sum }}
+set -euo pipefail
+
+PATH=$HOME/.local/bin:$PATH
+if ! command -v mise >/dev/null; then
+  echo "mise is not installed. Install it (https://mise.run), then run chezmoi apply" >&2
+  exit 0
+fi
+cd "$HOME"
+timeout 1200 mise install --yes
+mise-links
+{{- if ne (get . "kind") "agent" }}
+[[ -d ~/.local/lib/node_modules/ccstatusline ]] ||
+  timeout 300 npm install --global --prefix "$HOME/.local" --no-fund --no-audit ccstatusline@latest
+{{- end }}

@@ -5,35 +5,24 @@
 # Verified on: Debian 13 (trixie), Ubuntu 24.04+.
 # On Debian 12 (bookworm) / Ubuntu 22.04 these packages will be skipped
 # automatically with a warning, since they are not in main:
-#   - eza, tealdeer, lazygit
+#   - tealdeer
 # Either upgrade the OS, enable backports, or install those manually.
 #
 # NOT included here (install separately — see install.sh):
 #   - chezmoi   : install via get.chezmoi.io into ~/.local/bin
-#   - starship  : install via starship.rs/install.sh into ~/.local/bin
-#   - zoxide    : Debian 13 ships v0.4.3 (2020) whose `cd` function recurses
-#                 infinitely — "maximum nested function level reached". Fixed
-#                 in upstream v0.6+; install latest into ~/.local/bin.
-#   - neovim    : Debian 12 ships nvim 0.7.2; our config uses vim.lsp.config /
-#                 vim.lsp.enable (0.11+). Install upstream tarball into
-#                 ~/.local/nvim/ so the symlinked ~/.local/bin/nvim shadows
-#                 /usr/bin/nvim. (Even Debian 13's nvim may lag.)
+#   - the tools in home/dot_config/mise/conf.d/dotfiles.toml.tmpl (Node, neovim,
+#                 starship, zoxide, zellij, fzf, eza, bat, fd, ripgrep, delta,
+#                 lazygit, direnv, jq, shellcheck): mise installs their newest
+#                 releases, and mise-links puts them in ~/.local/bin.
 #   - ghostty   : not packaged for Debian (install manually from upstream)
 #                 — only needed if you want Ghostty as a *local* terminal here;
 #                 SSH'd-into VMs don't need it.
-#   - zellij    : not in apt at all; upstream installer drops static musl
-#                 binary into ~/.local/bin.
 #   - Nerd Fonts: download FiraCode + Symbols zips from ryanoasis/nerd-fonts
-#   - nvm       : upstream installer into ~/.nvm (conf.d/tools.zsh loads it)
 #
 # Vendor apt repos (install.sh adds them before installing this list):
 #   - gh        : GitHub's apt repo (cli.github.com). Debian's gh lags far behind.
 #   - nodejs    : NodeSource, current LTS. It bundles npm and conflicts with
 #                 Debian's separate npm package, so npm is not listed here.
-#
-# Binary-name notes (Debian renames some tools):
-#   - bat → batcat   (install.sh creates a `bat` symlink in ~/.local/bin)
-#   - fd  → fdfind   (install.sh creates an  `fd` symlink in ~/.local/bin)
 
 # ── Build toolchain ──────────────────────────────────────────────────────────
 # Needed by neovim plugins that compile native code on first install:
@@ -45,30 +34,21 @@ build-essential
 zsh
 zsh-autosuggestions
 zsh-syntax-highlighting
-direnv
-fzf
 
 # ── Modern CLI ────────────────────────────────────────────────────────────────
-eza
-bat
-fd-find
-ripgrep
 silversearcher-ag
 
 # ── Data tools ────────────────────────────────────────────────────────────────
-jq
 yq
 
 # ── Agent tooling ─────────────────────────────────────────────────────────────
-# Runtime and package manager for the globally installed ccstatusline renderer.
-# From NodeSource (npm included); see the vendor repo note above.
+# For services, which do not have ~/.local/bin on PATH. Shells and agents use the Node of
+# mise. From NodeSource (npm included); see the vendor repo note above.
 nodejs
 
 # ── Git ───────────────────────────────────────────────────────────────────────
 git
 gh
-git-delta
-lazygit
 
 # ── GPG ───────────────────────────────────────────────────────────────────────
 gnupg

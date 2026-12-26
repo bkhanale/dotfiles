@@ -7,7 +7,7 @@
 #
 # Agents use this, not raw `bw`, so they cannot edit or delete items, and a
 # search never returns secret values. It reads the session key that
-# `bw-unlock` (conf.d/bitwarden.zsh) writes, so it never needs the master
+# `bw-signin` (= `bw-unlock`) writes, so it never needs the master
 # password and never prompts.
 set -euo pipefail
 
@@ -26,12 +26,14 @@ die() {
 
 # Agents can start with an old system Node first on PATH. bw needs 22+.
 use_node() {
-  local v best="" major
+  local v best="" major data=${XDG_DATA_HOME:-$HOME/.local/share}
   major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
   ((major >= 22)) && return 0
-  for v in "${NVM_DIR:-$HOME/.nvm}"/versions/node/v*/bin/node; do
+  for v in "${NVM_DIR:-$HOME/.nvm}"/versions/node/v*/bin/node "$data"/mise/installs/node/*.*.*/bin/node; do
     [[ -x $v ]] || continue
-    major=${v#*/versions/node/v}
+    major=${v%/bin/node}
+    major=${major##*/}
+    major=${major#v}
     major=${major%%.*}
     ((major >= 22)) && best=$v
   done
