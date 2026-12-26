@@ -1,0 +1,16 @@
+{{- /*
+  ~/.codex/config.toml = the file that is there + the tracked settings on top.
+  Edit settings in .chezmoitemplates/codex-config.toml.
+
+  Codex also writes to this file: trust of projects and hooks, and counters of its
+  terminal UI. The merge keeps them. It removes the comments from the result.
+*/ -}}
+{{- $settings := includeTemplate "codex-config.toml" . | fromToml -}}
+{{- $target := joinPath .chezmoi.homeDir ".codex/config.toml" -}}
+{{- if stat $target -}}
+{{-   $settings = mergeOverwrite (include $target | fromToml) $settings -}}
+{{- end -}}
+#:schema https://developers.openai.com/codex/config-schema.json
+# Made by chezmoi from .chezmoitemplates/codex-config.toml and the values of Codex.
+
+{{ toToml $settings }}

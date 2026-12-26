@@ -37,3 +37,6 @@ build/
 *.a
 *.so
 *.dylib
+
+# ── AI agents ─────────────────────────────────────────────────────────────────
+**/.claude/settings.local.json

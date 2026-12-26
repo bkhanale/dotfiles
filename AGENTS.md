@@ -143,8 +143,8 @@ sessions with `TERM=xterm-ghostty`.
 
 - Tracked configs: `dot_claude/settings.json.tmpl` (+`keybindings.json`),
   `dot_config/ccstatusline/settings.json`, `dot_config/opencode/{opencode.json.tmpl,tui.json}`,
-  `dot_codex/private_{config,plan.config,review.config}.toml`,
-  `dot_gemini/antigravity-cli/settings.json`.
+  `dot_codex/private_{config.toml.tmpl,plan.config.toml,review.config.toml}`,
+  `dot_gemini/antigravity-cli/private_settings.json.tmpl`.
 - One source of truth: `CLAUDE.md` and `GEMINI.md` are thin `@AGENTS.md` imports.
   OpenCode lists `AGENTS.md`/`CLAUDE.md` in `instructions`; Codex and Antigravity
   CLI auto-load `AGENTS.md`.
@@ -161,11 +161,11 @@ sessions with `TERM=xterm-ghostty`.
   `opencode.ai/config.json` (models are `provider/model`); Codex
   `developers.openai.com/codex/config-schema.json`; Antigravity CLI
   `antigravity.google/docs/cli/settings/` (reference: `antigravity.google/docs/cli/reference/`).
-- **Runtime-key pitfall (Codex & Antigravity):** Codex writes `projects.*.trust_level`
-  and `tui.*` back into `~/.codex/config.toml`; Antigravity CLI writes
-  `trustedWorkspaces` back into `~/.gemini/antigravity-cli/settings.json`.
-  Those are NOT tracked — if `chezmoi diff` shows them, run `chezmoi apply --force`;
-  don't promote upstream.
+- **Runtime keys (Codex & Antigravity):** both programs write to their own config
+  (`projects.*.trust_level`, `hooks.state`, `tui.*`, `trustedWorkspaces`). The templates
+  put the tracked settings on top of the file that is there, so an apply keeps these
+  keys. Edit settings in `home/.chezmoitemplates/{codex-config.toml,antigravity-settings.json}`.
+  A key that you delete there stays on the machines: delete it there by hand.
 - Claude settings = tracked base + local overlay. Edit settings in
   `home/.chezmoitemplates/claude-settings.json`. `permissions.allow/deny` and
   `autoMode` live only in `~/.config/claude/settings.local.json` (never
