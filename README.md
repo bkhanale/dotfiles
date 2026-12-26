@@ -51,7 +51,7 @@ export PATH="$HOME/.local/bin:$PATH"
 chezmoi init --apply your-github-user/dotfiles
 ```
 
-Or, the all-in-one bootstrap (clones the repo, installs apt packages, mise, Nerd Fonts, and applies dotfiles):
+Or, the all-in-one bootstrap (installs apt packages and mise, then applies the dotfiles):
 
 ```sh
 git clone https://github.com/your-github-user/dotfiles "$HOME/.local/share/dotfiles"
@@ -65,15 +65,20 @@ ssh host 'git clone https://github.com/your-github-user/dotfiles "$HOME/.local/s
   CHEZMOI_NAME="Your Name" \
   CHEZMOI_EMAIL="you@example.com" \
   CHEZMOI_GPG_KEY="" \
+  CHSH_TO_ZSH=1 \
   bash "$HOME/.local/share/dotfiles/install.sh"'
 ```
 
-(`chsh` still needs a password and is skipped in non-tty mode — run
-`sudo chsh -s "$(command -v zsh)" "$USER"` afterwards.)
+This asks no question. `CHSH_TO_ZSH=1` makes zsh the login shell and needs sudo without
+a password. Leave it out to keep the login shell. An empty `CHEZMOI_GPG_KEY` means
+commits without a signature.
 
-> Ghostty and Zellij are not packaged for Debian — install them manually from
-> [ghostty.org](https://ghostty.org/docs/install/binary) and
-> [zellij.dev](https://zellij.dev/documentation/installation) if you need them.
+After the apply, Git uses SSH for GitHub addresses, so the next step is an SSH key that
+GitHub knows. The complete list of steps for a new VM is in the README of the
+orchestrator repo, "Set up a machine".
+
+> Ghostty is not packaged for Debian. For a local terminal, install it from
+> [ghostty.org](https://ghostty.org/docs/install/binary).
 
 ### Already have chezmoi
 
@@ -101,7 +106,7 @@ bash "$HOME/.local/share/dotfiles/install.sh"
 
 ## Prerequisites
 
-- A Nerd Font installed and selected in your terminal (FiraCode Nerd Font Mono recommended — installed by `install.sh` on every supported OS)
+- A Nerd Font installed and selected in your terminal (FiraCode Nerd Font Mono recommended). `install.sh` installs it on macOS, Arch, and Debian with a display. A machine that you use over SSH does not need it
 - A GPG key if you want signed commits (optional; leave blank when prompted)
 
 ---
@@ -221,7 +226,7 @@ $EDITOR ~/.config/zsh/secrets.zsh ~/.config/zsh/local.zsh
 Secrets are of two types. Put secrets that every shell needs as plain `export`
 lines in `secrets.zsh`. Get all other secrets on demand from
 [Bitwarden Secrets Manager](https://bitwarden.com/products/secrets-manager/)
-with the `bws` CLI (`install.sh` installs it). Only `BWS_ACCESS_TOKEN` must be
+with the `bws` CLI (from mise or `install.sh`). Only `BWS_ACCESS_TOKEN` must be
 in `secrets.zsh`; then use `bws run -- <cmd>` to give a command its secrets.
 No secret is fetched at shell start. For day-to-day use, `conf.d/bws.zsh` has
 `pass`-like helpers: `bws-ls`, `bws-show KEY`, `bws-insert KEY` and
@@ -268,9 +273,12 @@ start hundreds of shells, so a shell without a terminal loads only PATH and
 `secrets.zsh`. An interactive shell has the same prompt, aliases and functions as
 zsh, with fzf (Ctrl-R, Ctrl-T, Alt-C), zoxide and completion at the first Tab.
 
-t3os installs the tools, so do not run `install.sh`. Set the kind, then apply:
+t3os installs the packages, so do not run `install.sh`. Install mise, set the kind, then
+apply. The apply installs the tools of the mise config:
 
 ```sh
+curl -fsSL https://mise.run | sh
+export PATH="$HOME/.local/bin:$PATH"
 mkdir -p ~/.config/chezmoi
 cat > ~/.config/chezmoi/chezmoi.toml <<'EOF'
 [data]
@@ -279,9 +287,9 @@ cat > ~/.config/chezmoi/chezmoi.toml <<'EOF'
   gpgKey  = ""
   kind    = "agent"
 EOF
-chezmoi init --source ~/path/to/dotfiles
-chezmoi diff
-chezmoi apply
+mise exec chezmoi@latest -- chezmoi init --source ~/path/to/dotfiles
+mise exec chezmoi@latest -- chezmoi diff
+mise exec chezmoi@latest -- chezmoi apply
 ```
 
 - A machine with no `kind` is a regular zsh machine.
@@ -297,7 +305,7 @@ chezmoi apply
 - [ ] Ghostty opens, Zellij starts, Starship prompt renders
 - [ ] `gpg --list-secret-keys` shows your signing key
 - [ ] `git commit` produces a signed commit
-- [ ] `time zsh -i -c exit` < 200 ms
+- [ ] `time zsh -i -c exit` < 40 ms
 
 ---
 

@@ -6,6 +6,7 @@
 #   CHEZMOI_NAME='Your Name' \
 #     CHEZMOI_EMAIL='you@example.com' \
 #     CHEZMOI_GPG_KEY='KEYID_OR_EMPTY' \
+#     CHSH_TO_ZSH=1 \
 #     bash install.sh                   # non-interactive (env-driven)
 #
 # Supports: macOS (Homebrew), Arch Linux (pacman/yay), Debian/Ubuntu (apt)
@@ -25,7 +26,8 @@
 #      from .chezmoi.toml.tmpl (sourceDir + diff/edit/merge) and applies the
 #      dotfiles. promptStringOnce returns our pre-written values without prompting.
 #   6. Fix ~/.gnupg permissions (700 dirs, 600 files) so keyboxd works
-#   7. Offer to chsh the login shell to zsh (interactive prompt; defaults to no)
+#   7. Offer to chsh the login shell to zsh (interactive prompt; defaults to no).
+#      CHSH_TO_ZSH=1 does it without a question, with sudo.
 #
 # Also done as part of step 1 on Linux: compile terminfo/ghostty.terminfo into
 # ~/.terminfo so SSH'd-in sessions with TERM=xterm-ghostty resolve correctly.
@@ -188,7 +190,6 @@ install_debian() {
   install_nerd_fonts_user
   install_ghostty_terminfo
   install_mise
-  install_bws_upstream
 
   warn "ghostty is not packaged for Debian — if you want it as a *local*"
   warn "terminal on this box, install manually: https://ghostty.org/docs/install/binary"
@@ -245,8 +246,8 @@ install_mise() {
   success "mise installed"
 }
 
-# ── Helper: install bws (Bitwarden Secrets Manager CLI) on every OS ──────────
-# No Homebrew formula, no pacman/apt package. Use Bitwarden's official
+# ── Helper: install bws (Bitwarden Secrets Manager CLI) on macOS and Arch ─────
+# No Homebrew formula, no pacman/apt package. On Debian, mise installs it. Use Bitwarden's official
 # installer: it downloads the current release, verifies its sha256, and
 # installs to /usr/local/bin (sudo) or ~/.local/bin (no sudo).
 install_bws_upstream() {
@@ -281,6 +282,11 @@ install_ghostty_terminfo() {
 
 # ── Helper: install Nerd Fonts into ~/.local/share/fonts (Linux-only) ─────────
 install_nerd_fonts_user() {
+  # The terminal draws the font, so a machine that you use over SSH does not need it.
+  if [[ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+    success "No display. Nerd Fonts are not necessary"
+    return 0
+  fi
   local fonts_dir="$HOME/.local/share/fonts"
   if grep -qi "FiraCode Nerd Font" < <(fc-list 2>/dev/null); then
     success "FiraCode Nerd Font already installed"
@@ -290,8 +296,8 @@ install_nerd_fonts_user() {
   mkdir -p "$fonts_dir"
   local tmp; tmp="$(mktemp -d)"
   local base="https://github.com/ryanoasis/nerd-fonts/releases/latest/download"
-  curl -fsSL "$base/FiraCode.zip"             -o "$tmp/FiraCode.zip"
-  curl -fsSL "$base/NerdFontsSymbolsOnly.zip" -o "$tmp/Symbols.zip"
+  curl -fsSL --max-time 300 "$base/FiraCode.zip"             -o "$tmp/FiraCode.zip"
+  curl -fsSL --max-time 300 "$base/NerdFontsSymbolsOnly.zip" -o "$tmp/Symbols.zip"
   unzip -oq "$tmp/FiraCode.zip" -d "$fonts_dir/FiraCode"
   unzip -oq "$tmp/Symbols.zip"  -d "$fonts_dir/Symbols"
   rm -rf "$tmp"
@@ -453,6 +459,11 @@ maybe_chsh_to_zsh() {
     success "Login shell is already zsh ($zsh_path)"
     return
   fi
+  if [[ -n "${CHSH_TO_ZSH:-}" ]]; then
+    sudo chsh -s "$zsh_path" "$USER"
+    success "Login shell set to $zsh_path"
+    return 0
+  fi
   if [[ ! -t 0 ]]; then
     warn "Non-interactive run; not prompting for chsh. Run manually:"
     warn "  chsh -s \"$zsh_path\""
@@ -548,7 +559,7 @@ main() {
   printf "\n"
   printf "    4. Verify:\n"
   printf "         chezmoi diff         # should be clean\n"
-  printf "         time zsh -i -c exit  # should be < 200ms\n"
+  printf "         time zsh -i -c exit  # should be < 40ms\n"
   printf "\n"
   printf "  Backups of pre-existing dotfiles, if any, were left at <file>.pre-chezmoi.bak\n"
   printf "  Your previous ~/.zsh_history, if any, was merged into \$XDG_STATE_HOME/zsh/history\n"
