@@ -135,7 +135,7 @@ sessions with `TERM=xterm-ghostty`.
 
 ## SSH
 
-- `dot_config/ssh/reuse.conf` keeps the GitHub connection open for 60 seconds. It is off
+- `dot_config/ssh/private_reuse.conf` keeps the GitHub connection open for 60 seconds. It is off
   until `~/.ssh/config` (not tracked) includes it. Never include it on a machine with
   more than one key for the same host and user.
 
