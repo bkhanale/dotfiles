@@ -12,8 +12,11 @@ mark='# dotfiles'
 file='"$HOME/.config/bash/interactive.bash"'
 # shellcheck disable=SC2016
 secrets='[ ! -r "$HOME/.config/zsh/secrets.zsh" ] || . "$HOME/.config/zsh/secrets.zsh"'
+# shellcheck disable=SC2016
+path='export PATH="$HOME/.local/bin:$PATH"'
 
 text=$(grep -v " $mark\$" || true)
+[[ $text == *.local/bin* ]] || printf '%s\n' "$path"
 [[ $text == *zsh/secrets.zsh* ]] || printf '%s\n' "$secrets"
 
 awk -v open="if [[ -r $file ]]; then . $file; else $mark" -v close_="fi $mark" \

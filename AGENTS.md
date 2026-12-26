@@ -110,7 +110,7 @@ Package sources: macOS `Brewfile`, Arch `packages.arch.txt`, Debian/Ubuntu
 | native build deps | Xcode CLT | base-devel | build-essential |
 | ghostty | brew cask | pacman | not packaged (install manually only if local terminal wanted) |
 | cmux | brew cask (macOS-only) | — | — |
-| bws (Bitwarden Secrets Manager CLI) | official installer (`bws.bitwarden.com/install`) | same | same |
+| bws (Bitwarden Secrets Manager CLI) | official installer (`bws.bitwarden.com/install`) | same | mise |
 
 Debian also compiles `terminfo/ghostty.terminfo` into `~/.terminfo` for SSH
 sessions with `TERM=xterm-ghostty`.
@@ -270,6 +270,12 @@ or extract secrets from old configs. Don't add a removal step — back up, don't
 - `read -r` on closed stdin returns 1 → `set -e` aborts silently. Guard `[[ -t 0 ]]`
   or accept env vars (`CHEZMOI_NAME`/`CHEZMOI_EMAIL`/`CHEZMOI_GPG_KEY`).
 - `chezmoi init --apply` without `--force` in non-tty mode prompts and fails.
+- Give each `curl` that is not necessary on all machines a time limit, or skip it. A font
+  download with no limit stopped the setup of a server.
+
+**No question without a flag.** `CHEZMOI_NAME`, `CHEZMOI_EMAIL`, `CHEZMOI_GPG_KEY` and
+`CHSH_TO_ZSH=1` make a run with no terminal complete. Test a change of the setup in an
+empty `debian:13` container with a sudo user, two times in a row. It needs about 2 minutes.
 
 ## Neovim
 
