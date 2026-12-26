@@ -31,9 +31,9 @@
 build-essential
 
 # ── Shell ─────────────────────────────────────────────────────────────────────
+# The shell is bash. zsh is only for scripts that need it.
+bash-completion
 zsh
-zsh-autosuggestions
-zsh-syntax-highlighting
 
 # ── Modern CLI ────────────────────────────────────────────────────────────────
 silversearcher-ag

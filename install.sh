@@ -6,16 +6,15 @@
 #   CHEZMOI_NAME='Your Name' \
 #     CHEZMOI_EMAIL='you@example.com' \
 #     CHEZMOI_GPG_KEY='KEYID_OR_EMPTY' \
-#     CHSH_TO_ZSH=1 \
 #     bash install.sh                   # non-interactive (env-driven)
 #
 # Supports: macOS (Homebrew), Arch Linux (pacman/yay), Debian/Ubuntu (apt)
 #
 # What it does (non-destructive — never deletes user data):
 #   1. Install platform packages (Brewfile / packages.arch.txt / packages.debian.txt)
-#   2. Back up any existing ~/.zshrc, ~/.zshenv, ~/.zlogin, ~/.bash_profile
+#   2. Back up any existing ~/.zshrc, ~/.zshenv, ~/.zlogin, ~/.bashrc, ~/.bash_profile
 #      to <file>.pre-chezmoi.bak (chezmoi will overwrite the originals)
-#   3. Migrate ~/.zsh_history into $XDG_STATE_HOME/zsh/history. If the new
+#   3. macOS: migrate ~/.zsh_history into $XDG_STATE_HOME/zsh/history. If the new
 #      file doesn't exist, copy. If it does, prepend the old entries (older
 #      first) and concatenate. A sentinel file in the XDG zsh dir blocks
 #      double-merging on re-runs. The original ~/.zsh_history is preserved.
@@ -26,8 +25,7 @@
 #      from .chezmoi.toml.tmpl (sourceDir + diff/edit/merge) and applies the
 #      dotfiles. promptStringOnce returns our pre-written values without prompting.
 #   6. Fix ~/.gnupg permissions (700 dirs, 600 files) so keyboxd works
-#   7. Offer to chsh the login shell to zsh (interactive prompt; defaults to no).
-#      CHSH_TO_ZSH=1 does it without a question, with sudo.
+#   7. Linux: tell you if the login shell is not bash
 #
 # Also done as part of step 1 on Linux: compile terminfo/ghostty.terminfo into
 # ~/.terminfo so SSH'd-in sessions with TERM=xterm-ghostty resolve correctly.
@@ -177,6 +175,14 @@ install_debian() {
     warn "packages.debian.txt not found — skipping core install"
   fi
 
+  # exports.zsh sets this locale. If it is missing, bash prints a warning in each shell.
+  if ! locale -a | grep -qix 'en_US\.utf-\?8'; then
+    info "Generating the en_US.UTF-8 locale…"
+    sudo apt-get install -y locales
+    sudo sed -i 's/^# *\(en_US\.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+    sudo locale-gen
+  fi
+
   # chezmoi — not in Debian stable; install upstream binary into ~/.local/bin
   if ! command -v chezmoi &>/dev/null; then
     info "Installing chezmoi (upstream installer → ~/.local/bin)…"
@@ -318,7 +324,7 @@ backup_existing_configs() {
     return
   fi
   local f backed_up=0
-  for f in "$HOME/.zshrc" "$HOME/.zshenv" "$HOME/.zlogin" "$HOME/.bash_profile"; do
+  for f in "$HOME/.zshrc" "$HOME/.zshenv" "$HOME/.zlogin" "$HOME/.bashrc" "$HOME/.bash_profile"; do
     # Skip non-existent files and existing symlinks (likely already chezmoi-managed
     # or a previous install run — re-backing them up would clobber the real backup).
     [[ -f "$f" && ! -L "$f" ]] || continue
@@ -349,6 +355,7 @@ backup_existing_configs() {
 # install.sh don't duplicate entries. The original ~/.zsh_history is never
 # touched; delete it yourself once you're confident.
 migrate_zsh_history() {
+  [[ "$OS" == "Darwin" ]] || return 0
   local old="$HOME/.zsh_history"
   local new_dir="${XDG_STATE_HOME:-$HOME/.local/state}/zsh"
   local new="$new_dir/history"
@@ -447,40 +454,18 @@ apply_chezmoi() {
   success "chezmoi apply complete"
 }
 
-# ── Offer to change login shell to zsh (interactive, defaults to NO) ─────────
-# We can't do this silently: chsh / sudo prompt for the user's password.
-# If the user accepts, chsh will prompt them; if they decline, we just print
-# the manual command so they can do it later.
-maybe_chsh_to_zsh() {
-  local zsh_path; zsh_path="$(command -v zsh || true)"
-  [[ -n "$zsh_path" ]] || return 0
-  local current_shell; current_shell="$(getent passwd "$USER" 2>/dev/null | cut -d: -f7)"
-  if [[ "$current_shell" == "$zsh_path" ]]; then
-    success "Login shell is already zsh ($zsh_path)"
-    return
-  fi
-  if [[ -n "${CHSH_TO_ZSH:-}" ]]; then
-    sudo chsh -s "$zsh_path" "$USER"
-    success "Login shell set to $zsh_path"
+# ── Check the login shell (Linux) ─────────────────────────────────────────────
+# The dotfiles set up bash on Linux and zsh on macOS. Only the user changes the login
+# shell of a machine that is in use.
+check_login_shell() {
+  [[ "$OS" == "Linux" ]] || return 0
+  local current_shell; current_shell="$(getent passwd "$(id -u)" | cut -d: -f7)"
+  if [[ "${current_shell##*/}" == "bash" ]]; then
+    success "Login shell is bash"
     return 0
   fi
-  if [[ ! -t 0 ]]; then
-    warn "Non-interactive run; not prompting for chsh. Run manually:"
-    warn "  chsh -s \"$zsh_path\""
-    return
-  fi
-  printf "\n  Your login shell is %s. Switch to %s now? [y/N] " "$current_shell" "$zsh_path"
-  local reply; read -r reply
-  if [[ "$reply" =~ ^[Yy]$ ]]; then
-    # chsh will prompt for the user's password (per /etc/pam.d/chsh on Debian).
-    if chsh -s "$zsh_path"; then
-      success "Login shell set to $zsh_path — log out and back in to take effect"
-    else
-      warn "chsh failed. Run manually: chsh -s \"$zsh_path\""
-    fi
-  else
-    info "Skipped. Run manually when ready: chsh -s \"$zsh_path\""
-  fi
+  warn "Login shell is $current_shell, but these dotfiles set up bash on Linux. Run:"
+  warn "  chsh -s /bin/bash"
 }
 
 # ── Fix ~/.gnupg permissions (gpg refuses to run with loose perms) ───────────
@@ -538,17 +523,18 @@ main() {
   write_chezmoi_config
   apply_chezmoi
   fix_gnupg_perms
-  maybe_chsh_to_zsh
+  check_login_shell
 
   printf "\n"
   success "All done!"
   printf "\n"
   printf "  Next steps:\n"
-  printf "    1. Set up your per-machine overrides (both gitignored, never\n"
-  printf "       overwritten by chezmoi apply):\n"
+  printf "    1. Set up your per-machine overrides (never overwritten by chezmoi apply).\n"
+  printf "       Secrets, for bash and zsh:\n"
   printf "         cp ~/.config/zsh/secrets.zsh.example ~/.config/zsh/secrets.zsh\n"
-  printf "         cp ~/.config/zsh/local.zsh.example   ~/.config/zsh/local.zsh\n"
-  printf "         \$EDITOR ~/.config/zsh/secrets.zsh ~/.config/zsh/local.zsh\n"
+  printf "         chmod 600 ~/.config/zsh/secrets.zsh\n"
+  printf "       Other settings: ~/.config/bash/local.bash (Linux) or\n"
+  printf "       ~/.config/zsh/local.zsh (macOS)\n"
   printf "\n"
   printf "    2. Import your GPG key (if using commit signing):\n"
   printf "         gpg --import private-key.asc\n"
@@ -559,10 +545,10 @@ main() {
   printf "\n"
   printf "    4. Verify:\n"
   printf "         chezmoi diff         # should be clean\n"
-  printf "         time zsh -i -c exit  # should be < 40ms\n"
+  printf "         time bash -i -c exit # Linux, should be < 15ms (macOS: zsh, < 40ms)\n"
   printf "\n"
   printf "  Backups of pre-existing dotfiles, if any, were left at <file>.pre-chezmoi.bak\n"
-  printf "  Your previous ~/.zsh_history, if any, was merged into \$XDG_STATE_HOME/zsh/history\n"
+  printf "  On macOS, ~/.zsh_history, if any, was merged into \$XDG_STATE_HOME/zsh/history\n"
   printf "  (a sentinel file marks the merge so reruns won't duplicate). The original\n"
   printf "  ~/.zsh_history is left in place — delete it whenever you're confident.\n"
   printf "\n"

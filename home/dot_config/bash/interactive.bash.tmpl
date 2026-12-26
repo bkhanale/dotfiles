@@ -1,4 +1,4 @@
-# ~/.config/bash/interactive.bash: interactive bash on an agent machine.
+# ~/.config/bash/interactive.bash: interactive bash on Linux.
 # Made by chezmoi. ~/.bashrc sources it. Start no process here: use _cached or a static
 # file (tools.bash), or load at the first use.
 
@@ -7,6 +7,7 @@
 alias grep='grep --color=auto'
 
 {{ include "dot_config/zsh/conf.d/functions.zsh" }}
+{{ include "dot_config/zsh/conf.d/bws.zsh" }}
 # ── History ───────────────────────────────────────────────────────────────────
 # Each command is appended at once (_prompt), and bash never rewrites the file
 # (HISTFILESIZE=-1). So sessions that run at the same time lose no lines.
@@ -48,14 +49,44 @@ _cached() {
 _ZO_DOCTOR=0
 _cached zoxide init bash --cmd cd
 
+# ── nvm: 250 ms, so it loads only when you call it ────────────────────────────
+if [[ -s ~/.nvm/nvm.sh ]]; then
+  export NVM_DIR="$HOME/.nvm"
+  nvm() {
+    unset -f nvm
+    . "$NVM_DIR/nvm.sh" --no-use
+    nvm "$@"
+  }
+fi
+
+# `direnv hook bash` starts direnv at each prompt. This starts it only below a folder
+# with an .envrc, and one time after such a folder to remove the variables.
+_direnv() {
+  local dir=$PWD
+  if [[ -z ${DIRENV_DIR-} ]]; then
+    until [[ -e $dir/.envrc ]]; do
+      [[ -n $dir ]] || return 0
+      dir=${dir%/*}
+    done
+  fi
+  hash direnv 2>/dev/null || return 0
+  trap -- '' SIGINT
+  eval "$(direnv export bash)"
+  trap - SIGINT
+}
+
 # ── Prompt and keys: only with line editing, so not in `bash -ic COMMAND` ─────
 if shopt -oq emacs || shopt -oq vi; then
   _cached fzf --bash
+{{- if .gpgKey }}
+  GPG_TTY=$(tty) && export GPG_TTY
+{{- end }}
 
   # In place of `starship init bash`, which starts 4 more processes.
   _prompt() {
     local status=$? jobs='\j' duration=()
     history -a
+    _direnv
     [[ -z ${_command_start-} ]] ||
       duration=(--cmd-duration=$(((${EPOCHREALTIME/[.,]/} - _command_start) / 1000)))
     _command_start=

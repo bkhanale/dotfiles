@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Agent machine. chezmoi gives the present ~/.bashrc on stdin and writes the output.
+# Linux. chezmoi gives the present ~/.bashrc on stdin and writes the output.
 # t3os and tool installers also write this file, so every line that is there stays.
 #
 # The interactive part that Ubuntu ships starts 3 processes and loads all of
@@ -12,8 +12,10 @@ mark='# dotfiles'
 file='"$HOME/.config/bash/interactive.bash"'
 # shellcheck disable=SC2016
 secrets='[ ! -r "$HOME/.config/zsh/secrets.zsh" ] || . "$HOME/.config/zsh/secrets.zsh"'
+# mise-links puts Node and the other tools in ~/.local/bin. The mise shims supply only
+# commands that a repository pins, so they are last.
 # shellcheck disable=SC2016
-path='export PATH="$HOME/.local/bin:$PATH"'
+path='[[ $PATH == "$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH:$HOME/.local/share/mise/shims"'
 
 text=$(grep -v " $mark\$" || true)
 [[ $text == *.local/bin* ]] || printf '%s\n' "$path"
