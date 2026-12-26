@@ -160,9 +160,9 @@ its instructions list.
 | Claude statusline | `home/dot_config/ccstatusline/settings.json` | `~/.config/ccstatusline/settings.json` |
 | OpenCode (config) | `home/dot_config/opencode/opencode.json` | `~/.config/opencode/opencode.json` |
 | OpenCode (CLI) | `home/dot_config/opencode/cli.json` | `~/.config/opencode/cli.json` |
-| Codex | `home/dot_codex/private_config.toml` | `~/.codex/config.toml` |
+| Codex | `home/.chezmoitemplates/codex-config.toml` | `~/.codex/config.toml` |
 | Codex profiles | `home/dot_codex/private_{plan,review}.config.toml` | `~/.codex/{plan,review}.config.toml` |
-| Antigravity CLI | `home/dot_gemini/antigravity-cli/settings.json` | `~/.gemini/antigravity-cli/settings.json` |
+| Antigravity CLI | `home/.chezmoitemplates/antigravity-settings.json` | `~/.gemini/antigravity-cli/settings.json` |
 
 ### What this repo does NOT manage
 
