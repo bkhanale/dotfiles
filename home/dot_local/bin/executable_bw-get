@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# bw-get: read-only access to the Bitwarden vault for AI agents.
+#
+#   bw-get search TERM            id, name, folder, username, URIs of matching items
+#   bw-get FIELD ID               one value; FIELD: password username totp uri notes item
+#   bw-get status | sync
+#
+# Agents use this, not raw `bw`, so they cannot edit or delete items, and a
+# search never returns secret values. It reads the session key that
+# `bw-unlock` (conf.d/bitwarden.zsh) writes, so it never needs the master
+# password and never prompts.
+set -euo pipefail
+
+session_file="${XDG_STATE_HOME:-$HOME/.local/state}/bw/session"
+bw="$HOME/.local/bin/bw"
+
+usage() {
+  sed -n '4,6s/^# \{0,1\}//p' "$0" >&2
+  exit 2
+}
+
+die() {
+  printf 'bw-get: %s\n' "$*" >&2
+  exit "${code:-1}"
+}
+
+# Agents can start with an old system Node first on PATH. bw needs 22+.
+use_node() {
+  local v best="" major
+  major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
+  ((major >= 22)) && return 0
+  for v in "${NVM_DIR:-$HOME/.nvm}"/versions/node/v*/bin/node; do
+    [[ -x $v ]] || continue
+    major=${v#*/versions/node/v}
+    major=${major%%.*}
+    ((major >= 22)) && best=$v
+  done
+  [[ -n $best ]] || die "needs Node 22+"
+  PATH="${best%/node}:$PATH"
+}
+
+run_bw() {
+  local session
+  session=$(cat "$session_file" 2>/dev/null || true)
+  [[ -n $session ]] || code=3 die "the vault is locked. Ask the user to run 'bw-unlock' in a terminal on this machine."
+  BW_SESSION=$session "$bw" --nointeraction "$@"
+}
+
+(($# >= 1)) || usage
+[[ -x $bw ]] || die "bw is not installed"
+use_node
+
+cmd=$1
+shift
+case $cmd in
+  search)
+    (($# == 1)) || usage
+    term=$1
+    ((${#term} >= 2)) || die "search needs 2 or more characters"
+    run_bw list items --search "$term" |
+      jq -c '[.[] | {id, name, folderId, username: .login.username, uris: [.login.uris[]?.uri]}]'
+    ;;
+  password | username | totp | uri | notes | item)
+    (($# == 1)) || usage
+    run_bw get "$cmd" "$1"
+    ;;
+  status)
+    (($# == 0)) || usage
+    # Without a session, status still reports login state ("locked").
+    BW_SESSION=$(cat "$session_file" 2>/dev/null || true) "$bw" --nointeraction status | jq -c '{status, lastSync}'
+    ;;
+  sync)
+    (($# == 0)) || usage
+    run_bw sync
+    ;;
+  *) usage ;;
+esac

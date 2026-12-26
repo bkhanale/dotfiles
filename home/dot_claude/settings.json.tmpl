@@ -8,8 +8,25 @@
 
   Objects merge deeply; the overlay wins on conflicts and replaces lists.
   Claude Code has no user-level settings.local.json, so chezmoi does the merge.
+
+  Agent machine: the base goes on top of the settings.json that is there, because
+  t3os also writes it. The hook gives BWS_ACCESS_TOKEN to the shells of Claude.
 */ -}}
 {{- $settings := includeTemplate "claude-settings.json" . | fromJson -}}
+{{- if eq (get . "kind") "agent" -}}
+{{-   $settings = omit $settings "statusLine" "enabledPlugins" "permissions" "skipDangerousModePermissionPrompt" "voice" "voiceEnabled" -}}
+{{-   $target := joinPath .chezmoi.homeDir ".claude/settings.json" -}}
+{{-   $current := dict -}}
+{{-   if stat $target -}}{{- $current = include $target | fromJson -}}{{- end -}}
+{{-   $settings = mergeOverwrite $current $settings -}}
+{{-   if not (contains "zsh/secrets.zsh" (toJson $settings)) -}}
+{{-     $hooks := get $settings "hooks" | default dict -}}
+{{-     $command := `[ -z "$CLAUDE_ENV_FILE" ] || printf "%s\n" "[ ! -r ~/.config/zsh/secrets.zsh ] || . ~/.config/zsh/secrets.zsh" >> "$CLAUDE_ENV_FILE"` -}}
+{{-     $entry := dict "hooks" (list (dict "type" "command" "command" $command)) -}}
+{{-     $_ := set $hooks "SessionStart" (append (get $hooks "SessionStart" | default list) $entry) -}}
+{{-     $_ := set $settings "hooks" $hooks -}}
+{{-   end -}}
+{{- end -}}
 {{- $local := joinPath .chezmoi.homeDir ".config/claude/settings.local.json" -}}
 {{- if stat $local -}}
 {{-   $settings = mergeOverwrite $settings (include $local | fromJson) -}}

@@ -57,6 +57,34 @@ agent rules belong in that project's own `CLAUDE.md`/`AGENTS.md`.
   document it in `secrets.zsh.example` (secret) or `local.zsh.example` (not).
   Do not bake a default into `conf.d/*`.
 
+## Machine kinds (`regular` and `agent`)
+
+- `kind` in the chezmoi `[data]`: `agent` = bash on a t3os PC that runs AI agents.
+  No `kind` = regular (zsh). `chezmoi init` keeps the value and asks no question.
+- `home/.chezmoiignore` holds the split. A file for one kind only goes in its
+  block there. Proof for a regular machine: `chezmoi archive` of main and of the
+  branch must be the same bytes.
+- t3os and tool installers also write `~/.bashrc`, `~/.bash_profile` and
+  `~/.claude/settings.json`. The `modify_` scripts and `settings.json.tmpl` keep
+  every line and key that is there. Do not replace these files. Codex config
+  belongs to t3os (ignored).
+- **Non-interactive shells load only PATH and `secrets.zsh`** (lines at the top of
+  `~/.bashrc`). Add nothing before its "not interactive" guard. `~/.bash_profile`
+  and `environment.d/50-login-shell.conf` make `bash -lc` fast. Do not set
+  `BASH_ENV`: t3os uses it.
+- Interactive: `dot_config/bash/interactive.bash.tmpl`. It includes
+  `exports.zsh`, `aliases.zsh` and `functions.zsh` from `conf.d/`, so these three
+  must be valid in bash and zsh.
+- Start no process in it. Output of `tool init` goes in `tools.bash.tmpl`, which
+  chezmoi renders at each apply. So run `chezmoi apply` after a tool update.
+- Not used, for speed: ble.sh (+108 ms), atuin, `mise activate` and direnv (work at
+  each prompt). Limits: `bash -c` 5 ms, first prompt 50 ms, next prompt 20 ms.
+- `~/.config/bash/local.bash` (not tracked) is the bash version of `local.zsh`.
+  The secrets file is `~/.config/zsh/secrets.zsh` on both kinds.
+- `bw-get`, `bw-signin` (= `bw-unlock`) and `bw-lock` are bash scripts in
+  `dot_local/bin`. The `bws-*` helpers are zsh only; use `bws` itself.
+- Do not run `install.sh` on an agent machine.
+
 ## Platform differences
 
 Package sources: macOS `Brewfile`, Arch `packages.arch.txt`, Debian/Ubuntu

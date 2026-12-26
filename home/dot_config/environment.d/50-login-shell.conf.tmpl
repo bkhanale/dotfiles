@@ -1,0 +1,7 @@
+{{- /*
+  /etc/profile.d/debuginfod.sh starts 8 processes in each login shell to find these
+  two values. It skips that when they are set. The directory holds no certificate,
+  so the second value has no other effect.
+*/ -}}
+DEBUGINFOD_URLS={{ range glob "/etc/debuginfod/*.urls" }}{{ include . | trim }} {{ end }}
+DEBUGINFOD_IMA_CERT_PATH=/etc/debuginfod

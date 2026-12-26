@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Agent machine. Keeps every line that an installer adds to ~/.bash_profile.
+set -euo pipefail
+
+cat <<'BLOCK'
+# >>> dotfiles
+# ~/.profile runs the vite-plus env file, which starts `vp` for completions if the
+# `complete` builtin is there. A login shell that is not interactive (`bash -lc`)
+# needs no completions, so hide the builtin for that time.
+[[ $- == *i* ]] || enable -n complete
+[[ ! -r ~/.profile ]] || . ~/.profile
+[[ $- == *i* ]] || enable complete
+# <<< dotfiles
+BLOCK
+sed '/^# >>> dotfiles$/,/^# <<< dotfiles$/d'

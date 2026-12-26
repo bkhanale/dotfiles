@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Agent machine. chezmoi gives the present ~/.bashrc on stdin and writes the output.
+# t3os and tool installers also write this file, so every line that is there stays.
+#
+# The interactive part that Ubuntu ships starts 3 processes and loads all of
+# bash-completion. It goes into the `else` of two marked lines, so it runs only if
+# interactive.bash is missing. Lines after it, such as the vite-plus one, still run.
+set -euo pipefail
+
+mark='# dotfiles'
+# shellcheck disable=SC2016 # The variables are for ~/.bashrc.
+file='"$HOME/.config/bash/interactive.bash"'
+# shellcheck disable=SC2016
+secrets='[ ! -r "$HOME/.config/zsh/secrets.zsh" ] || . "$HOME/.config/zsh/secrets.zsh"'
+
+text=$(grep -v " $mark\$" || true)
+[[ $text == *zsh/secrets.zsh* ]] || printf '%s\n' "$secrets"
+
+awk -v open="if [[ -r $file ]]; then . $file; else $mark" -v close_="fi $mark" \
+  -v append="[[ \$- != *i* || ! -r $file ]] || . $file $mark" '
+  { line[NR] = $0 }
+  /^# don.t put duplicate lines or lines starting with space/ && !first { first = NR }
+  /^if ! shopt -oq posix; then$/ && first { last_block = 1 }
+  /^fi$/ && last_block && !last { last = NR }
+  END {
+    for (i = 1; i <= NR; i++) {
+      if (last && i == first) print open
+      print line[i]
+      if (last && i == last) print close_
+    }
+    if (!last) print append
+  }' <<<"$text"

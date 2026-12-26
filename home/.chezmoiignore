@@ -17,3 +17,27 @@
 # cmux is macOS-only (14+) — never manage its config off macOS
 .config/cmux/cmux.json
 {{- end }}
+
+{{- if eq (get . "kind") "agent" }}
+# An agent machine uses bash. t3os owns the Codex config and has its own Chrome.
+.zshenv
+.config/zsh
+.config/cmux
+.config/ghostty
+.config/ccstatusline
+.codex
+.gemini
+.gnupg
+install-agent-browser.sh
+# Per-machine bash overrides, like local.zsh
+.config/bash/local.bash
+{{- else }}
+# Only for agent machines
+.bashrc
+.bash_profile
+.inputrc
+.cloud-locale-test.skip
+.config/bash
+.config/environment.d
+.local
+{{- end }}

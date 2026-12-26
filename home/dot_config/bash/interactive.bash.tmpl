@@ -1,0 +1,54 @@
+# ~/.config/bash/interactive.bash: interactive bash on an agent machine.
+# Made by chezmoi. ~/.bashrc sources it. Start no process here: use a static file
+# (tools.bash), or load at the first use.
+
+{{ include "dot_config/zsh/conf.d/exports.zsh" | replaceAllRegex "(?m)^export GPG_TTY=.*\n" "" }}
+{{ include "dot_config/zsh/conf.d/aliases.zsh" | replace "exec zsh" "exec bash" }}
+alias grep='grep --color=auto'
+
+{{ include "dot_config/zsh/conf.d/functions.zsh" }}
+# ── History ───────────────────────────────────────────────────────────────────
+# Each command is appended at once (_prompt), and bash never rewrites the file
+# (HISTFILESIZE=-1). So sessions that run at the same time lose no lines.
+HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/bash/history"
+[[ -d ${HISTFILE%/*} ]] || mkdir -p -m 700 "${HISTFILE%/*}"
+HISTSIZE=50000
+HISTFILESIZE=-1
+HISTCONTROL=ignoreboth
+HISTTIMEFORMAT='%F %T '
+shopt -s histappend cmdhist checkwinsize autocd
+
+# ── Completion: loaded at the first Tab ───────────────────────────────────────
+_load_completion() {
+  complete -r -D
+  . /usr/share/bash-completion/bash_completion && return 124
+}
+if [[ -z ${BASH_COMPLETION_VERSINFO-} && -r /usr/share/bash-completion/bash_completion ]]; then
+  complete -D -F _load_completion -o bashdefault -o default
+fi
+
+[[ ! -r ~/.config/bash/tools.bash ]] || . ~/.config/bash/tools.bash
+
+# ── Prompt and keys: only with line editing, so not in `bash -ic COMMAND` ─────
+if shopt -oq emacs || shopt -oq vi; then
+  if [[ -r /usr/share/doc/fzf/examples/key-bindings.bash ]] && command -v fzf >/dev/null; then
+    . /usr/share/doc/fzf/examples/key-bindings.bash
+  fi
+
+  # In place of `starship init bash`, which starts 4 more processes.
+  _prompt() {
+    local status=$? jobs='\j' duration=()
+    history -a
+    [[ -z ${_command_start-} ]] ||
+      duration=(--cmd-duration=$(((${EPOCHREALTIME/[.,]/} - _command_start) / 1000)))
+    _command_start=
+    PS1=$(STARSHIP_SHELL=bash starship prompt --terminal-width="$COLUMNS" \
+      --status="$status" --jobs="${jobs@P}" "${duration[@]}" 2>/dev/null) && [[ -n $PS1 ]] ||
+      PS1='\u@\h:\w\$ '
+  }
+  PROMPT_COMMAND+=(_prompt)
+  PS0+='${_command_start:$((_command_start=${EPOCHREALTIME/[.,]/},0)):0}'
+fi
+
+# ── Settings of this machine only (not tracked) ───────────────────────────────
+[[ ! -r ~/.config/bash/local.bash ]] || . ~/.config/bash/local.bash
