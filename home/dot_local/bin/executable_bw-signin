@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# One-time Bitwarden sign-in for this machine. A person runs it in a terminal.
+# It stores the session key where bw-get reads it, like bw-unlock does.
+set -euo pipefail
+file="${XDG_STATE_HOME:-$HOME/.local/state}/bw/session"
+bw="$HOME/.local/bin/bw"
+umask 077
+mkdir -p "${file%/*}"
+if [[ $("$bw" status 2>/dev/null | jq -r .status) == unauthenticated ]]; then
+  key=$("$bw" login --raw)
+else
+  key=$("$bw" unlock --raw)
+fi
+[[ -n $key ]] || { echo "bw-signin: no session key" >&2; exit 1; }
+printf '%s' "$key" >"$file"
+echo "Signed in. Agents can read the vault through bw-get until 'bw lock'."

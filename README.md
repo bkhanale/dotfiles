@@ -7,7 +7,7 @@ Cross-platform dotfiles managed with [chezmoi](https://www.chezmoi.io/). Support
 | Concern | Tool |
 |---|---|
 | Dotfile manager | chezmoi |
-| Shell | Zsh (XDG-clean, no oh-my-zsh) |
+| Shell | Zsh (XDG-clean, no oh-my-zsh); bash on [agent machines](#agent-machines) |
 | Prompt | Starship (Tokyo Night Night) |
 | Terminal | Ghostty |
 | Multiplexer | Zellij |
@@ -118,7 +118,10 @@ dotfiles/
 ├── home/                    # maps to ~/ via chezmoi
 │   ├── .chezmoi.toml.tmpl   # chezmoi config — prompts for name/email/GPG key once
 │   ├── dot_zshenv           # sets ZDOTDIR, XDG vars
+│   ├── modify_dot_bashrc    # agent machines: sources the bash setup, keeps all other lines
+│   ├── dot_local/bin/       # agent machines: bw-get, bw-signin, bw-lock
 │   ├── dot_config/
+│   │   ├── bash/            # agent machines: interactive bash
 │   │   ├── zsh/
 │   │   │   ├── dot_zshenv         # placeholder; zsh reads ~/.zshenv, not $ZDOTDIR/.zshenv
 │   │   │   ├── dot_zshrc          # thin bootstrap; sources conf.d/* + secrets.zsh + local.zsh
@@ -255,6 +258,37 @@ chezmoi apply
 1. Install the platform package manager — Homebrew (macOS), `git` + `yay` (Arch), or `apt` (Debian / Ubuntu) — then run the quick-start commands above (or `bash install.sh` from a clone).
 2. Copy the per-machine override examples (`secrets.zsh.example` → `secrets.zsh`, `local.zsh.example` → `local.zsh`) and fill in whatever you need.
 3. Import your GPG key: `gpg --import private-key.asc`
+
+---
+
+## Agent Machines
+
+A machine that runs AI agents (a PC with t3os) uses bash in place of zsh. Agents
+start hundreds of shells, so a shell without a terminal loads only PATH and
+`secrets.zsh`. An interactive shell has the same prompt, aliases and functions as
+zsh, with fzf (Ctrl-R, Ctrl-T, Alt-C), zoxide and completion at the first Tab.
+
+t3os installs the tools, so do not run `install.sh`. Set the kind, then apply:
+
+```sh
+mkdir -p ~/.config/chezmoi
+cat > ~/.config/chezmoi/chezmoi.toml <<'EOF'
+[data]
+  name    = "Your Name"
+  email   = "you@example.com"
+  gpgKey  = ""
+  kind    = "agent"
+EOF
+chezmoi init --source ~/path/to/dotfiles
+chezmoi diff
+chezmoi apply
+```
+
+- A machine with no `kind` is a regular zsh machine.
+- `~/.bashrc`, `~/.bash_profile` and `~/.claude/settings.json` keep the lines and
+  keys that t3os and other installers write. The Codex config is not managed.
+- Put settings of one machine in `~/.config/bash/local.bash`.
+- Run `chezmoi apply` after a tool update. It renders the `zoxide init` output again.
 
 ---
 

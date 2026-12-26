@@ -1,0 +1,14 @@
+{{- /*
+  Output of tools that .bashrc files usually run at each start. chezmoi runs them
+  at `chezmoi apply` and writes this file only when the output changed. dircolors gives
+  no colors without a good TERM, and the apply can come from a job.
+*/ -}}
+{{ if lookPath "dircolors" }}{{ output "env" "TERM=xterm-256color" "dircolors" "-b" }}{{ end -}}
+{{ if stat "/usr/bin/lesspipe" -}}
+export LESSOPEN='| /usr/bin/lesspipe %s' LESSCLOSE='/usr/bin/lesspipe %s %s'
+{{ end -}}
+{{ if lookPath "zoxide" -}}
+if command -v zoxide >/dev/null; then
+{{ output "zoxide" "init" "bash" "--cmd" "cd" }}
+fi
+{{ end -}}

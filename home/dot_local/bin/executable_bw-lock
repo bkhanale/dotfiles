@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Lock the Bitwarden vault, so that bw-get cannot read it until the next bw-signin.
+set -euo pipefail
+rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/bw/session"
+"$HOME/.local/bin/bw" lock

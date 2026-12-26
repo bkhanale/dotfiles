@@ -3,11 +3,17 @@
 {{- $gpgKey := promptStringOnce . "gpgKey" "GPG key ID (leave blank to skip signing)" -}}
 
 sourceDir = {{ .chezmoi.sourceDir | quote }}
+{{- if eq (get . "kind") "agent" }}
+umask = 0o022
+{{- end }}
 
 [data]
   name    = {{ $name | quote }}
   email   = {{ $email | quote }}
   gpgKey  = {{ $gpgKey | quote }}
+{{- if eq (get . "kind") "agent" }}
+  kind    = "agent"
+{{- end }}
 
 [diff]
   command = "delta"
