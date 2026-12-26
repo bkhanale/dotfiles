@@ -21,11 +21,16 @@ shopt -s histappend cmdhist checkwinsize autocd
 
 # ── Completion: loaded at the first Tab ───────────────────────────────────────
 _load_completion() {
+  [[ -n ${BASH_COMPLETION_VERSINFO-} ]] || . /usr/share/bash-completion/bash_completion
+  if declare -F _comp_load >/dev/null; then _comp_load "$1"; else __load_completion "$1"; fi
+}
+_first_completion() {
   complete -r -D
-  . /usr/share/bash-completion/bash_completion && return 124
+  _load_completion "$1"
+  return 124
 }
 if [[ -z ${BASH_COMPLETION_VERSINFO-} && -r /usr/share/bash-completion/bash_completion ]]; then
-  complete -D -F _load_completion -o bashdefault -o default
+  complete -D -F _first_completion -o bashdefault -o default
 fi
 
 [[ ! -r ~/.config/bash/tools.bash ]] || . ~/.config/bash/tools.bash
@@ -78,6 +83,9 @@ _direnv() {
 # ── Prompt and keys: only with line editing, so not in `bash -ic COMMAND` ─────
 if shopt -oq emacs || shopt -oq vi; then
   _cached fzf --bash
+  # fzf completes git and about 60 other commands. It uses bash-completion for them only
+  # if that is there before fzf, so give it the loader.
+  [[ ! -r /usr/share/bash-completion/bash_completion ]] || _fzf_completion_loader=_load_completion
 {{- if .gpgKey }}
   GPG_TTY=$(tty) && export GPG_TTY
 {{- end }}
