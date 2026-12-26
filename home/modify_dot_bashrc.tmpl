@@ -10,16 +10,25 @@ set -euo pipefail
 mark='# dotfiles'
 # shellcheck disable=SC2016 # The variables are for ~/.bashrc.
 file='"$HOME/.config/bash/interactive.bash"'
-# shellcheck disable=SC2016
-secrets='[ ! -r "$HOME/.config/zsh/secrets.zsh" ] || . "$HOME/.config/zsh/secrets.zsh"'
 # mise-links puts Node and the other tools in ~/.local/bin. The mise shims supply only
 # commands that a repository pins, so they are last.
 # shellcheck disable=SC2016
-path='[[ $PATH == "$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH:$HOME/.local/share/mise/shims"'
+path='[[ $PATH == "$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"'
+# shellcheck disable=SC2016
+shims='[[ :$PATH: == *":$HOME/.local/share/mise/shims:"* ]] || export PATH="$PATH:$HOME/.local/share/mise/shims"'
 
 text=$(grep -v " $mark\$" || true)
-[[ $text == *.local/bin* ]] || printf '%s\n' "$path"
-[[ $text == *zsh/secrets.zsh* ]] || printf '%s\n' "$secrets"
+# A shell that is not interactive reads only the lines before this guard.
+head=${text%%$'\ncase $- in'*}
+{{- if eq (get . "kind") "agent" }}
+# Only here, all shells get the secrets. On other machines interactive.bash loads them,
+# so agents and the programs that they start do not get the tokens.
+# shellcheck disable=SC2016
+[[ $head == *zsh/secrets.zsh* ]] ||
+  printf '%s\n' '[ ! -r "$HOME/.config/zsh/secrets.zsh" ] || . "$HOME/.config/zsh/secrets.zsh"'
+{{- end }}
+[[ $head == *.local/bin* ]] || printf '%s\n' "$path"
+[[ $head == *mise/shims* ]] || printf '%s\n' "$shims"
 
 awk -v open="if [[ -r $file ]]; then . $file; else $mark" -v close_="fi $mark" \
   -v append="[[ \$- != *i* || ! -r $file ]] || . $file $mark" '

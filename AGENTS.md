@@ -72,8 +72,10 @@ agent rules belong in that project's own `CLAUDE.md`/`AGENTS.md`.
 - The old zsh files stay on a machine that had zsh. chezmoi does not manage them there.
 - t3os and tool installers also write `~/.bashrc` and `~/.bash_profile`. The `modify_`
   scripts keep every line that is there. Do not replace these files.
-- **Non-interactive shells load only PATH and `secrets.zsh`** (lines at the top of
-  `~/.bashrc`). Add nothing before its "not interactive" guard. `~/.bash_profile`
+- **Non-interactive shells load only PATH** (lines at the top of `~/.bashrc`), and
+  `secrets.zsh` only with the kind `agent`. On other machines only an interactive shell
+  loads `secrets.zsh`, so agents do not get the tokens. Keep this difference.
+  Add nothing before the "not interactive" guard. `~/.bash_profile`
   and `environment.d/50-login-shell.conf` make `bash -lc` fast. Do not set
   `BASH_ENV`: t3os uses it. A bare `bash -c` with no environment reads no file.
 - Interactive: `dot_config/bash/interactive.bash.tmpl`. It includes `exports.zsh`,
@@ -96,7 +98,8 @@ agent rules belong in that project's own `CLAUDE.md`/`AGENTS.md`.
   does not select the shell. `chezmoi init` keeps the value and asks no question.
 - It leaves out: Node and ccstatusline from mise and npm, agent-browser, and the Codex,
   Antigravity, GnuPG, Ghostty and ccstatusline config. It merges the Claude settings into
-  the file of t3os and adds a hook for `secrets.zsh`. It sets the umask of chezmoi.
+  the file of t3os and loads `secrets.zsh` in all shells, also with a Claude hook. It sets
+  the umask of chezmoi.
 - Proof that a change does not touch another type of machine: compare `chezmoi archive` of
   main and of the branch.
 - Do not run `install.sh` on an agent machine.

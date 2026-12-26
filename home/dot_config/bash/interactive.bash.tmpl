@@ -101,4 +101,7 @@ fi
 unset -f _cached
 
 # ── Settings of this machine only (not tracked) ───────────────────────────────
+{{- if ne (get . "kind") "agent" }}
+[[ ! -r ~/.config/zsh/secrets.zsh ]] || . ~/.config/zsh/secrets.zsh
+{{- end }}
 [[ ! -r ~/.config/bash/local.bash ]] || . ~/.config/bash/local.bash

@@ -219,7 +219,7 @@ chmod 600 ~/.config/zsh/secrets.zsh
 $EDITOR ~/.config/zsh/secrets.zsh
 ```
 
-Secrets are of two types. Put secrets that every shell needs as plain `export`
+Secrets are of two types. Put secrets that your shells need as plain `export`
 lines in `secrets.zsh`. Get all other secrets on demand from
 [Bitwarden Secrets Manager](https://bitwarden.com/products/secrets-manager/)
 with the `bws` CLI (from mise or `install.sh`). Only `BWS_ACCESS_TOKEN` must be
@@ -264,15 +264,16 @@ chezmoi apply
 
 ## Bash on Linux
 
-Agents start hundreds of shells, so a shell without a terminal loads only PATH and
-`secrets.zsh`. An interactive shell has the same prompt, aliases and functions as zsh on
-macOS, with fzf (Ctrl-R, Ctrl-T, Alt-C), zoxide, direnv, nvm and completion at the first
-Tab. It has no autosuggestions, no syntax highlighting and no spelling correction.
+Agents start hundreds of shells, so a shell that is not interactive loads only PATH. An
+interactive shell also loads `secrets.zsh`. It has the same prompt, aliases and functions as
+zsh on macOS, with fzf (Ctrl-R, Ctrl-T, Alt-C), zoxide, direnv, nvm and completion at the
+first Tab. It has no autosuggestions, no syntax highlighting and no spelling correction.
 
 ## Agent Machines
 
 On a PC with t3os, t3os supplies a part of the setup, such as Node and the Codex config.
-The kind `agent` leaves that part out.
+The kind `agent` leaves that part out. It also loads `secrets.zsh` in all shells, so agents
+get the tokens.
 
 t3os installs the packages, so do not run `install.sh`. Install mise, set the kind, then
 apply. The apply installs the tools of the mise config:
