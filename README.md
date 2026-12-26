@@ -7,7 +7,7 @@ Cross-platform dotfiles managed with [chezmoi](https://www.chezmoi.io/). Support
 | Concern | Tool |
 |---|---|
 | Dotfile manager | chezmoi |
-| Shell | Zsh (XDG-clean, no oh-my-zsh); bash on [agent machines](#agent-machines) |
+| Shell | Zsh on macOS (XDG-clean, no oh-my-zsh), [bash on Linux](#bash-on-linux) |
 | Prompt | Starship (Tokyo Night Night) |
 | Terminal | Ghostty |
 | Multiplexer | Zellij |
@@ -65,13 +65,11 @@ ssh host 'git clone https://github.com/your-github-user/dotfiles "$HOME/.local/s
   CHEZMOI_NAME="Your Name" \
   CHEZMOI_EMAIL="you@example.com" \
   CHEZMOI_GPG_KEY="" \
-  CHSH_TO_ZSH=1 \
   bash "$HOME/.local/share/dotfiles/install.sh"'
 ```
 
-This asks no question. `CHSH_TO_ZSH=1` makes zsh the login shell and needs sudo without
-a password. Leave it out to keep the login shell. An empty `CHEZMOI_GPG_KEY` means
-commits without a signature.
+This asks no question. An empty `CHEZMOI_GPG_KEY` means commits without a signature. The
+login shell must be bash. If it is another shell, `install.sh` prints the command for it.
 
 After the apply, Git uses SSH for GitHub addresses, so the next step is an SSH key that
 GitHub knows. The complete list of steps for a new VM is in the README of the
@@ -92,7 +90,7 @@ chezmoi init --apply your-github-user/dotfiles
 `~/.zshrc`, `~/.zshenv`, etc. will:
 
 - back each one up to `<file>.pre-chezmoi.bak` before chezmoi overwrites it
-- copy `~/.zsh_history` into `$XDG_STATE_HOME/zsh/history` (the original is
+- on macOS, copy `~/.zsh_history` into `$XDG_STATE_HOME/zsh/history` (the original is
   left in place — delete it whenever you're confident)
 - leave version managers (nvm, pyenv, jenv, rvm), oh-my-zsh, and any other
   unrelated tooling completely alone — clean those up yourself when ready
@@ -123,10 +121,10 @@ dotfiles/
 ├── home/                    # maps to ~/ via chezmoi
 │   ├── .chezmoi.toml.tmpl   # chezmoi config — prompts for name/email/GPG key once
 │   ├── dot_zshenv.tmpl      # sets ZDOTDIR, XDG vars
-│   ├── modify_dot_bashrc    # agent machines: sources the bash setup, keeps all other lines
-│   ├── dot_local/bin/       # agent machines: bw-get, bw-signin, bw-lock
+│   ├── modify_dot_bashrc    # Linux: sources the bash setup, keeps all other lines
+│   ├── dot_local/bin/       # mise-links, bw-get, bw-signin, bw-lock
 │   ├── dot_config/
-│   │   ├── bash/            # agent machines: interactive bash
+│   │   ├── bash/            # Linux: interactive bash
 │   │   ├── zsh/
 │   │   │   ├── dot_zshenv         # placeholder; zsh reads ~/.zshenv, not $ZDOTDIR/.zshenv
 │   │   │   ├── dot_zshrc          # thin bootstrap; sources conf.d/* + secrets.zsh + local.zsh
@@ -204,33 +202,31 @@ npm install -g --prefix ~/.local ccstatusline
 
 ## Per-Machine Overrides
 
-Two files live at `~/.config/zsh/` for things that vary between machines.
-Both are **gitignored** AND listed in `home/.chezmoiignore`, so `chezmoi apply`
-will never overwrite them — edit them freely on each machine.
+These files hold the things that vary between machines. They are **gitignored** AND
+listed in `home/.chezmoiignore`, so `chezmoi apply` never overwrites them.
 
 | File | For |
 |---|---|
-| `secrets.zsh` | Tokens, API keys, passwords (e.g. `GITHUB_TOKEN`, `OPENAI_API_KEY`) |
-| `local.zsh`   | Non-secret per-machine config (PATH additions, work-only aliases, env overrides) |
+| `~/.config/zsh/secrets.zsh` | Tokens, API keys, passwords, for both shells. Plain `export` lines only |
+| `~/.config/zsh/local.zsh` (macOS), `~/.config/bash/local.bash` (Linux) | Other config of this machine (PATH additions, work-only aliases, env overrides) |
 
-Both are sourced from `dot_zshrc` after `conf.d/*`, so anything you set wins
-over the tracked defaults. Get started by copying the examples:
+The local file comes last, so it wins over the tracked defaults. Get started with the
+example:
 
 ```sh
 cp ~/.config/zsh/secrets.zsh.example ~/.config/zsh/secrets.zsh
-cp ~/.config/zsh/local.zsh.example   ~/.config/zsh/local.zsh
 chmod 600 ~/.config/zsh/secrets.zsh
-$EDITOR ~/.config/zsh/secrets.zsh ~/.config/zsh/local.zsh
+$EDITOR ~/.config/zsh/secrets.zsh
 ```
 
-Secrets are of two types. Put secrets that every shell needs as plain `export`
+Secrets are of two types. Put secrets that your shells need as plain `export`
 lines in `secrets.zsh`. Get all other secrets on demand from
 [Bitwarden Secrets Manager](https://bitwarden.com/products/secrets-manager/)
 with the `bws` CLI (from mise or `install.sh`). Only `BWS_ACCESS_TOKEN` must be
 in `secrets.zsh`; then use `bws run -- <cmd>` to give a command its secrets.
 No secret is fetched at shell start. For day-to-day use, `conf.d/bws.zsh` has
 `pass`-like helpers: `bws-ls`, `bws-show KEY`, `bws-insert KEY` and
-`bws-edit KEY`. Set `BWS_PROJECT_ID` in `local.zsh` for `bws-insert`.
+`bws-edit KEY`. Set `BWS_PROJECT_ID` in the local file for `bws-insert`.
 
 The example files are intentionally generic — there is no canonical list of
 expected variables. Add whatever your workflow needs.
@@ -261,17 +257,23 @@ chezmoi apply
 ## Adding a New Machine
 
 1. Install the platform package manager — Homebrew (macOS), `git` + `yay` (Arch), or `apt` (Debian / Ubuntu) — then run the quick-start commands above (or `bash install.sh` from a clone).
-2. Copy the per-machine override examples (`secrets.zsh.example` → `secrets.zsh`, `local.zsh.example` → `local.zsh`) and fill in whatever you need.
+2. Make the [per-machine files](#per-machine-overrides) and fill in whatever you need.
 3. Import your GPG key: `gpg --import private-key.asc`
 
 ---
 
+## Bash on Linux
+
+Agents start hundreds of shells, so a shell that is not interactive loads only PATH. An
+interactive shell also loads `secrets.zsh`. It has the same prompt, aliases and functions as
+zsh on macOS, with fzf (Ctrl-R, Ctrl-T, Alt-C), zoxide, direnv, nvm and completion at the
+first Tab. It has no autosuggestions, no syntax highlighting and no spelling correction.
+
 ## Agent Machines
 
-A machine that runs AI agents (a PC with t3os) uses bash in place of zsh. Agents
-start hundreds of shells, so a shell without a terminal loads only PATH and
-`secrets.zsh`. An interactive shell has the same prompt, aliases and functions as
-zsh, with fzf (Ctrl-R, Ctrl-T, Alt-C), zoxide and completion at the first Tab.
+On a PC with t3os, t3os supplies a part of the setup, such as Node and the Codex config.
+The kind `agent` leaves that part out. It also loads `secrets.zsh` in all shells, so agents
+get the tokens.
 
 t3os installs the packages, so do not run `install.sh`. Install mise, set the kind, then
 apply. The apply installs the tools of the mise config:
@@ -292,10 +294,8 @@ mise exec chezmoi@latest -- chezmoi diff
 mise exec chezmoi@latest -- chezmoi apply
 ```
 
-- A machine with no `kind` is a regular zsh machine.
 - `~/.bashrc`, `~/.bash_profile` and `~/.claude/settings.json` keep the lines and
   keys that t3os and other installers write. The Codex config is not managed.
-- Put settings of one machine in `~/.config/bash/local.bash`.
 
 ---
 
@@ -305,7 +305,7 @@ mise exec chezmoi@latest -- chezmoi apply
 - [ ] Ghostty opens, Zellij starts, Starship prompt renders
 - [ ] `gpg --list-secret-keys` shows your signing key
 - [ ] `git commit` produces a signed commit
-- [ ] `time zsh -i -c exit` < 40 ms
+- [ ] `time bash -i -c exit` < 15 ms (Linux), `time zsh -i -c exit` < 40 ms (macOS)
 
 ---
 

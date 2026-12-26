@@ -2,9 +2,7 @@
 # Installed via: yay -S --needed --noconfirm (see install.sh)
 
 # ── Shell ─────────────────────────────────────────────────────────────────────
-zsh
-zsh-autosuggestions
-zsh-syntax-highlighting
+bash-completion
 starship
 direnv
 zoxide

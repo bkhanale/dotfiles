@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Agent machine. Keeps every line that an installer adds to ~/.bash_profile.
+# Linux. Keeps every line that an installer adds to ~/.bash_profile.
 set -euo pipefail
 
 cat <<'BLOCK'

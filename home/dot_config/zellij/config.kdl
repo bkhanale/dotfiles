@@ -1,9 +1,6 @@
 // zellij config.kdl — Zellij terminal multiplexer configuration
 // Theme: Tokyo Night Dark (built-in)
 
-// ── Shell ─────────────────────────────────────────────────────────────────────
-default_shell "zsh"
-
 // ── Layout ────────────────────────────────────────────────────────────────────
 default_layout "default"
 layout_dir "~/.config/zellij/layouts"

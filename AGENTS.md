@@ -25,7 +25,7 @@ agent rules belong in that project's own `CLAUDE.md`/`AGENTS.md`.
   `[data]` block via bash `read`, then `chezmoi init --apply` renders the full
   template and `promptStringOnce` returns the pre-written values.
 
-## Shell (zsh, no framework)
+## Shell on macOS: zsh, no framework
 
 - Do not add oh-my-zsh/Prezto/any framework, powerline, or pure prompt. Prompt is
   Starship. Do not hard-code `~/` — use `$XDG_CONFIG_HOME`/`$XDG_DATA_HOME`/
@@ -65,32 +65,43 @@ agent rules belong in that project's own `CLAUDE.md`/`AGENTS.md`.
   document it in `secrets.zsh.example` (secret) or `local.zsh.example` (not).
   Do not bake a default into `conf.d/*`.
 
-## Machine kinds (`regular` and `agent`)
+## Shell on Linux: bash
 
-- `kind` in the chezmoi `[data]`: `agent` = bash on a t3os PC that runs AI agents.
-  No `kind` = regular (zsh). `chezmoi init` keeps the value and asks no question.
-- `home/.chezmoiignore` holds the split. A file for one kind only goes in its
-  block there. Proof for a regular machine: `chezmoi archive` of main and of the
-  branch must be the same bytes.
-- t3os and tool installers also write `~/.bashrc`, `~/.bash_profile` and
-  `~/.claude/settings.json`. The `modify_` scripts and `settings.json.tmpl` keep
-  every line and key that is there. Do not replace these files. Codex config
-  belongs to t3os (ignored).
-- **Non-interactive shells load only PATH and `secrets.zsh`** (lines at the top of
-  `~/.bashrc`). Add nothing before its "not interactive" guard. `~/.bash_profile`
+- macOS has zsh, Linux has bash. The OS decides, in `home/.chezmoiignore`. A file for one
+  shell only goes in its block there.
+- The old zsh files stay on a machine that had zsh. chezmoi does not manage them there.
+- t3os and tool installers also write `~/.bashrc` and `~/.bash_profile`. The `modify_`
+  scripts keep every line that is there. Do not replace these files.
+- **Non-interactive shells load only PATH** (lines at the top of `~/.bashrc`), and
+  `secrets.zsh` only with the kind `agent`. On other machines only an interactive shell
+  loads `secrets.zsh`, so agents do not get the tokens. Keep this difference.
+  Add nothing before the "not interactive" guard. `~/.bash_profile`
   and `environment.d/50-login-shell.conf` make `bash -lc` fast. Do not set
-  `BASH_ENV`: t3os uses it.
-- Interactive: `dot_config/bash/interactive.bash.tmpl`. It includes
-  `exports.zsh`, `aliases.zsh` and `functions.zsh` from `conf.d/`, so these three
-  must be valid in bash and zsh.
+  `BASH_ENV`: t3os uses it. A bare `bash -c` with no environment reads no file.
+- Interactive: `dot_config/bash/interactive.bash.tmpl`. It includes `exports.zsh`,
+  `aliases.zsh`, `functions.zsh` and `bws.zsh` from `conf.d/`, so these four must be
+  valid in bash and zsh.
 - Start no process in it. Output of `tool init` comes from `_cached`, which runs the tool
   again when its program is another file. `tools.bash.tmpl` has only colors and lesspipe.
-- Not used, for speed: ble.sh (+108 ms), atuin, `mise activate` and direnv (work at
-  each prompt). Limits: `bash -c` 5 ms, first prompt 50 ms, next prompt 20 ms.
+- `_direnv` starts direnv only below a folder with an `.envrc`. `nvm` loads when you call it.
+- Not used, for speed: ble.sh (+108 ms), atuin, `mise activate` and `direnv hook` (work at
+  each prompt). Limits: `bash -c` 5 ms, `bash -ic` 15 ms, first prompt 50 ms, next
+  prompt 20 ms.
 - `~/.config/bash/local.bash` (not tracked) is the bash version of `local.zsh`.
-  The secrets file is `~/.config/zsh/secrets.zsh` on both kinds.
+  The secrets file is `~/.config/zsh/secrets.zsh` for both shells.
 - `bw-get`, `bw-signin` (= `bw-unlock`) and `bw-lock` are bash scripts in
-  `dot_local/bin`. The `bws-*` helpers are zsh only; use `bws` itself.
+  `dot_local/bin`, only where the Bitwarden CLI is installed.
+
+## Machine kind `agent`
+
+- `kind = "agent"` in the chezmoi `[data]` means: t3os supplies a part of the setup. It
+  does not select the shell. `chezmoi init` keeps the value and asks no question.
+- It leaves out: Node and ccstatusline from mise and npm, agent-browser, and the Codex,
+  Antigravity, GnuPG, Ghostty and ccstatusline config. It merges the Claude settings into
+  the file of t3os and loads `secrets.zsh` in all shells, also with a Claude hook. It sets
+  the umask of chezmoi.
+- Proof that a change does not touch another type of machine: compare `chezmoi archive` of
+  main and of the branch.
 - Do not run `install.sh` on an agent machine.
 
 ## Platform differences
@@ -249,7 +260,7 @@ sessions with `TERM=xterm-ghostty`.
   (`Attempt to write a readonly SQL database`). Fix (install.sh does this):
   `chmod 700 ~/.gnupg`; dirs 700, files 600; `gpgconf --kill all`.
 - Signing: `git commit` `Inappropriate ioctl for device` → ensure `GPG_TTY=$TTY`
-  (exported in `conf.d/exports.zsh`). pinentry missing → `gpgconf --kill gpg-agent`.
+  (exported in `conf.d/exports.zsh`; in bash only if `gpgKey` is set). pinentry missing → `gpgconf --kill gpg-agent`.
 - Key model: one GPG key per device; private keys never leave their device.
   `gpgKey` is the git signing key.
 - Secrets manager is Bitwarden Secrets Manager (`bws`), not `pass`. See
@@ -273,8 +284,8 @@ or extract secrets from old configs. Don't add a removal step — back up, don't
 - Give each `curl` that is not necessary on all machines a time limit, or skip it. A font
   download with no limit stopped the setup of a server.
 
-**No question without a flag.** `CHEZMOI_NAME`, `CHEZMOI_EMAIL`, `CHEZMOI_GPG_KEY` and
-`CHSH_TO_ZSH=1` make a run with no terminal complete. Test a change of the setup in an
+**No question without a flag.** `CHEZMOI_NAME`, `CHEZMOI_EMAIL` and `CHEZMOI_GPG_KEY` make
+a run with no terminal complete. Test a change of the setup in an
 empty `debian:13` container with a sudo user, two times in a row. It needs about 2 minutes.
 
 ## Neovim
