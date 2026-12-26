@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# An old mise stops with an error, also in the Node shims, if the config has a setting
+# that it does not know. So update mise before a new config arrives.
+# Config: {{ include "dot_config/mise/conf.d/dotfiles.toml.tmpl" | sha256sum }}
+set -euo pipefail
+
+PATH=$HOME/.local/bin:$PATH
+command -v mise >/dev/null || exit 0
+timeout 300 mise self-update --yes

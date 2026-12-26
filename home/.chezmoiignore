@@ -39,5 +39,17 @@ install-agent-browser.sh
 .cloud-locale-test.skip
 .config/bash
 .config/environment.d
-.local
+{{- if not (stat (joinPath .chezmoi.homeDir ".local/bin/bw")) }}
+# Only where the Bitwarden CLI is installed
+.local/bin/bw-*
+{{- end }}
+{{- end }}
+
+{{- $release := get .chezmoi "osRelease" | default dict }}
+{{- if not (has (get $release "id") (list "debian" "ubuntu")) }}
+# macOS and Arch have new versions in their own package sources
+.config/mise
+.local/bin/mise-links
+update-mise.sh
+install-mise-tools.sh
 {{- end }}

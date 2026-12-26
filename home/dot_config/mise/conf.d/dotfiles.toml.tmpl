@@ -1,0 +1,40 @@
+# ~/.config/mise/conf.d/dotfiles.toml: made by chezmoi. The tools of this machine
+# only are in ~/.config/mise/config.toml (`mise use -g`), which wins over this file.
+# mise-links puts all of them in ~/.local/bin.
+
+[settings]
+# No wait for new releases: mise holds them back for 24 hours by default.
+minimum_release_age = "0s"
+# Third-party plugins. Without them, tools come from the official releases, and mise
+# checks the checksums, signatures and attestations that the project supplies.
+disable_backends = ["asdf", "vfox"]
+# In a repository with an untrusted mise.toml, leave that file out and still start the
+# tool. The default is an error, and then agents in a new worktree have no Node.
+shims.untrusted_config = "skip"
+{{- if ne (get . "kind") "agent" }}
+# Node follows .node-version and .nvmrc. To use one version for all repositories, set
+# this to [] in config.toml.
+idiomatic_version_file_enable_tools = ["node"]
+idiomatic_version_file_disable_files = ["node:package.json"]
+{{- end }}
+
+[tools]
+{{- if ne (get . "kind") "agent" }}
+node = "lts"
+{{- end }}
+bat = "latest"
+chezmoi = "latest"
+delta = "latest"
+direnv = "latest"
+eza = "latest"
+fd = "latest"
+fzf = "latest"
+"github:bitwarden/sdk-sm" = { version = "latest", version_prefix = "bws-v" }
+jq = "latest"
+lazygit = "latest"
+neovim = "latest"
+ripgrep = "latest"
+shellcheck = "latest"
+starship = "latest"
+zellij = "latest"
+zoxide = "latest"

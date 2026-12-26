@@ -1,6 +1,6 @@
 # ~/.config/bash/interactive.bash: interactive bash on an agent machine.
-# Made by chezmoi. ~/.bashrc sources it. Start no process here: use a static file
-# (tools.bash), or load at the first use.
+# Made by chezmoi. ~/.bashrc sources it. Start no process here: use _cached or a static
+# file (tools.bash), or load at the first use.
 
 {{ include "dot_config/zsh/conf.d/exports.zsh" | replaceAllRegex "(?m)^export GPG_TTY=.*\n" "" }}
 {{ include "dot_config/zsh/conf.d/aliases.zsh" | replace "exec zsh" "exec bash" }}
@@ -29,11 +29,28 @@ fi
 
 [[ ! -r ~/.config/bash/tools.bash ]] || . ~/.config/bash/tools.bash
 
+# _cached COMMAND [ARGUMENT...]: source the output of COMMAND from a cache. NAME.program
+# is a link to the program file that made it. After an update the tool is another file,
+# and then the next shell makes the cache again.
+_cached() {
+  local file=${XDG_CACHE_HOME:-$HOME/.cache}/bash/$1.bash program output
+  hash "$1" 2>/dev/null || return 0
+  program=${BASH_CMDS[$1]}
+  if [[ ! -r $file || ! $program -ef ${file%.bash}.program || $program -nt $file ]] &&
+    output=$("$@" 2>/dev/null) && [[ -n $output ]]; then
+    mkdir -p "${file%/*}"
+    printf '%s\n' "$output" >"$file.$$" && mv -f "$file.$$" "$file" &&
+      ln -sfn "$(readlink -f "$program")" "${file%.bash}.program"
+  fi
+  [[ ! -r $file ]] || . "$file"
+}
+# Its self-check reports an error for each `bash -ic "cd DIR"`, which has no prompt.
+_ZO_DOCTOR=0
+_cached zoxide init bash --cmd cd
+
 # ── Prompt and keys: only with line editing, so not in `bash -ic COMMAND` ─────
 if shopt -oq emacs || shopt -oq vi; then
-  if [[ -r /usr/share/doc/fzf/examples/key-bindings.bash ]] && command -v fzf >/dev/null; then
-    . /usr/share/doc/fzf/examples/key-bindings.bash
-  fi
+  _cached fzf --bash
 
   # In place of `starship init bash`, which starts 4 more processes.
   _prompt() {
@@ -49,6 +66,8 @@ if shopt -oq emacs || shopt -oq vi; then
   PROMPT_COMMAND+=(_prompt)
   PS0+='${_command_start:$((_command_start=${EPOCHREALTIME/[.,]/},0)):0}'
 fi
+
+unset -f _cached
 
 # ── Settings of this machine only (not tracked) ───────────────────────────────
 [[ ! -r ~/.config/bash/local.bash ]] || . ~/.config/bash/local.bash

@@ -51,7 +51,7 @@ export PATH="$HOME/.local/bin:$PATH"
 chezmoi init --apply your-github-user/dotfiles
 ```
 
-Or, the all-in-one bootstrap (clones the repo, installs apt packages, starship, Nerd Fonts, and applies dotfiles):
+Or, the all-in-one bootstrap (clones the repo, installs apt packages, mise, Nerd Fonts, and applies dotfiles):
 
 ```sh
 git clone https://github.com/your-github-user/dotfiles "$HOME/.local/share/dotfiles"
@@ -117,7 +117,7 @@ dotfiles/
 ├── install.sh               # one-command bootstrap (macOS / Arch / Debian)
 ├── home/                    # maps to ~/ via chezmoi
 │   ├── .chezmoi.toml.tmpl   # chezmoi config — prompts for name/email/GPG key once
-│   ├── dot_zshenv           # sets ZDOTDIR, XDG vars
+│   ├── dot_zshenv.tmpl      # sets ZDOTDIR, XDG vars
 │   ├── modify_dot_bashrc    # agent machines: sources the bash setup, keeps all other lines
 │   ├── dot_local/bin/       # agent machines: bw-get, bw-signin, bw-lock
 │   ├── dot_config/
@@ -192,7 +192,7 @@ curl -fsSL https://chatgpt.com/codex/install.sh | sh
 curl -fsSL https://antigravity.google/install.sh | bash
 
 # Status-line renderer (Claude Code & Antigravity CLI)
-npm install -g ccstatusline
+npm install -g --prefix ~/.local ccstatusline
 ```
 
 ---
@@ -288,7 +288,6 @@ chezmoi apply
 - `~/.bashrc`, `~/.bash_profile` and `~/.claude/settings.json` keep the lines and
   keys that t3os and other installers write. The Codex config is not managed.
 - Put settings of one machine in `~/.config/bash/local.bash`.
-- Run `chezmoi apply` after a tool update. It renders the `zoxide init` output again.
 
 ---
 
@@ -317,7 +316,7 @@ gpgconf --kill all
 
 ### GPG: `Inappropriate ioctl for device` during git commit
 
-Ensure `GPG_TTY=$(tty)` is exported. It is set in `conf.d/exports.zsh` — open a fresh shell.
+Ensure `GPG_TTY=$TTY` is exported. It is set in `conf.d/exports.zsh` — open a fresh shell.
 
 ### chezmoi: `map has no entry for key "name"`
 

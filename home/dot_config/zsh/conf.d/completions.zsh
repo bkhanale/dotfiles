@@ -9,11 +9,3 @@ zstyle ':completion:*:descriptions' format '%B%d%b'
 zstyle ':completion:*:warnings' format 'No matches for: %d'
 zstyle ':completion:*' use-cache yes
 zstyle ':completion:*' cache-path "$XDG_CACHE_HOME/zsh/zcompcache"
-
-# ── Completion for specific tools ─────────────────────────────────────────────
-# kubectl
-command -v kubectl &>/dev/null \
-  && [[ ! -f "$XDG_CACHE_HOME/zsh/kubectl_completion" ]] \
-  && kubectl completion zsh > "$XDG_CACHE_HOME/zsh/kubectl_completion"
-[[ -f "$XDG_CACHE_HOME/zsh/kubectl_completion" ]] \
-  && source "$XDG_CACHE_HOME/zsh/kubectl_completion"

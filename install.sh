@@ -137,7 +137,6 @@ install_arch() {
   fi
 
   install_ghostty_terminfo
-  install_neovim_upstream  # no-op on current Arch (already >= 0.11)
   install_bws_upstream
 }
 
@@ -176,18 +175,6 @@ install_debian() {
     warn "packages.debian.txt not found — skipping core install"
   fi
 
-  # Debian renames the binaries: bat → batcat, fd → fdfind. Symlink into ~/.local/bin
-  # so our zsh aliases (`alias cat=bat`, `alias find=fd`) and editor configs find them.
-  mkdir -p "$HOME/.local/bin"
-  if command -v batcat &>/dev/null && ! command -v bat &>/dev/null; then
-    ln -sf "$(command -v batcat)" "$HOME/.local/bin/bat"
-    info "Linked batcat → ~/.local/bin/bat"
-  fi
-  if command -v fdfind &>/dev/null && ! command -v fd &>/dev/null; then
-    ln -sf "$(command -v fdfind)" "$HOME/.local/bin/fd"
-    info "Linked fdfind → ~/.local/bin/fd"
-  fi
-
   # chezmoi — not in Debian stable; install upstream binary into ~/.local/bin
   if ! command -v chezmoi &>/dev/null; then
     info "Installing chezmoi (upstream installer → ~/.local/bin)…"
@@ -198,37 +185,9 @@ install_debian() {
     success "chezmoi already installed ($(chezmoi --version))"
   fi
 
-  # starship — not consistently in apt; install upstream
-  if ! command -v starship &>/dev/null; then
-    info "Installing starship (upstream installer → ~/.local/bin)…"
-    curl -fsSL https://starship.rs/install.sh \
-      | sh -s -- --yes --bin-dir "$HOME/.local/bin"
-    success "starship installed"
-  else
-    success "starship already installed"
-  fi
-
-  # zoxide — Debian 13's apt package is v0.4.3 from 2020 with an infinite-
-  # recursion bug in its `cd` function ("maximum nested function level
-  # reached"). Fixed in upstream v0.6+. Install latest into ~/.local/bin
-  # so it shadows /usr/bin/zoxide via the PATH order set in dot_zshenv.
-  local zoxide_bin="$HOME/.local/bin/zoxide"
-  if [[ ! -x "$zoxide_bin" ]] || ! "$zoxide_bin" --version 2>/dev/null | grep -qE 'zoxide (0\.([6-9]|[1-9][0-9])|[1-9])'; then
-    info "Installing zoxide (upstream installer → ~/.local/bin)…"
-    curl -sSfL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh \
-      | bash -s -- --bin-dir "$HOME/.local/bin"
-    success "zoxide installed ($("$zoxide_bin" --version))"
-  else
-    success "zoxide already up-to-date ($("$zoxide_bin" --version))"
-  fi
-
   install_nerd_fonts_user
   install_ghostty_terminfo
-  install_neovim_upstream
-  install_eza_upstream
-  install_lazygit_upstream
-  install_zellij_upstream
-  install_nvm_upstream
+  install_mise
   install_bws_upstream
 
   warn "ghostty is not packaged for Debian — if you want it as a *local*"
@@ -272,33 +231,18 @@ add_debian_vendor_repos() {
   sudo apt-get update -y
 }
 
-# ── Helper: install nvm from upstream (Linux-only) ───────────────────────────
-# conf.d/tools.zsh sources $HOME/.nvm/nvm.sh. PROFILE=/dev/null stops the
-# installer from appending its loader to the chezmoi-managed .zshrc.
-# GIT_CONFIG_GLOBAL=/dev/null bypasses our https-to-ssh `insteadOf` rewrite,
-# so the clone works on re-runs before an SSH key is registered with GitHub.
-install_nvm_upstream() {
-  local nvm_dir="$HOME/.nvm"
-  if [[ -s "$nvm_dir/nvm.sh" ]]; then
-    success "nvm already installed"
-    return
+# ── Helper: install mise (Debian/Ubuntu) ─────────────────────────────────────
+# mise supplies Node and the command-line tools that Debian has in old versions. Their
+# list is home/dot_config/mise/conf.d/dotfiles.toml.tmpl. chezmoi installs them at the
+# apply (run_onchange_after_install-mise-tools.sh.tmpl).
+install_mise() {
+  if [[ -x "$HOME/.local/bin/mise" ]]; then
+    success "mise already installed"
+    return 0
   fi
-  # Capture full body before parsing (see install_lazygit_upstream).
-  local body tag
-  if ! body="$(curl -fsSL https://api.github.com/repos/nvm-sh/nvm/releases/latest)"; then
-    warn "Could not fetch nvm release metadata; skipping"
-    return
-  fi
-  tag="$(printf '%s\n' "$body" | grep -m1 '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')"
-  if [[ -z "$tag" ]]; then
-    warn "Could not parse nvm tag_name; skipping"
-    return
-  fi
-  info "Installing nvm $tag into $nvm_dir…"
-  mkdir -p "$nvm_dir"   # the installer refuses a set-but-missing NVM_DIR
-  curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$tag/install.sh" \
-    | NVM_DIR="$nvm_dir" PROFILE=/dev/null GIT_CONFIG_GLOBAL=/dev/null bash
-  success "nvm $tag installed"
+  info "Installing mise (official installer → ~/.local/bin)…"
+  curl -fsSL --max-time 300 https://mise.run | sh
+  success "mise installed"
 }
 
 # ── Helper: install bws (Bitwarden Secrets Manager CLI) on every OS ──────────
@@ -310,136 +254,6 @@ install_bws_upstream() {
   info "Installing bws (official installer)…"
   curl -fsSL --max-time 60 https://bws.bitwarden.com/install | sh
   success "bws installed"
-}
-
-# ── Helper: install eza from upstream release (Linux-only) ───────────────────
-# Debian 12 (bookworm) doesn't ship eza in apt — without it, the `ls`/`ll`/`la`
-# aliases in conf.d/aliases.zsh fall back to the bare `ls --color=auto` branch.
-install_eza_upstream() {
-  command -v eza &>/dev/null && { success "eza already installed ($(eza --version 2>&1 | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -1))"; return; }
-  local target
-  case "$(uname -m)" in
-    x86_64|amd64)  target="x86_64-unknown-linux-musl" ;;   # static, libc-agnostic
-    aarch64|arm64) target="aarch64-unknown-linux-gnu"  ;;  # eza has no arm64 musl build
-    *) warn "Unsupported arch $(uname -m) — install eza manually"; return ;;
-  esac
-  local tmp; tmp="$(mktemp -d)"
-  # RETURN traps use a single global slot (no `set -o functrace` here), so this
-  # stays armed and re-fires when the *caller* returns too — guard on ${tmp:-}
-  # so that later firing is a no-op instead of a `set -u` abort (line-142 bug).
-  trap 'if [[ -n "${tmp:-}" ]]; then rm -rf "$tmp"; fi' RETURN
-  info "Downloading eza_${target}.tar.gz from upstream…"
-  curl -fsSL "https://github.com/eza-community/eza/releases/latest/download/eza_${target}.tar.gz" \
-    -o "$tmp/eza.tar.gz"
-  tar -xzf "$tmp/eza.tar.gz" -C "$tmp"
-  mkdir -p "$HOME/.local/bin"
-  install -m755 "$tmp/eza" "$HOME/.local/bin/eza"
-  success "eza $("$HOME/.local/bin/eza" --version 2>&1 | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -1) installed"
-}
-
-# ── Helper: install lazygit from upstream release (Linux-only) ───────────────
-# Debian 12 (bookworm) doesn't ship lazygit; the `lg` alias in conf.d/aliases.zsh
-# only attaches when lazygit is on PATH.
-install_lazygit_upstream() {
-  command -v lazygit &>/dev/null && { success "lazygit already installed"; return; }
-  local arch
-  case "$(uname -m)" in
-    x86_64|amd64)  arch="x86_64" ;;
-    aarch64|arm64) arch="arm64"  ;;
-    *) warn "Unsupported arch $(uname -m) — install lazygit manually"; return ;;
-  esac
-  # Capture full body before parsing — `grep -m1 | …` would SIGPIPE the still-
-  # running curl and trip pipefail.
-  local body version
-  if ! body="$(curl -fsSL https://api.github.com/repos/jesseduffield/lazygit/releases/latest)"; then
-    warn "Could not fetch lazygit release metadata — skipping"
-    return
-  fi
-  version="$(printf '%s\n' "$body" | grep -m1 '"tag_name":' | sed -E 's/.*"v?([^"]+)".*/\1/')"
-  if [[ -z "$version" ]]; then
-    warn "Could not parse lazygit tag_name — skipping"
-    return
-  fi
-  local tmp; tmp="$(mktemp -d)"
-  # RETURN traps use a single global slot (no `set -o functrace` here), so this
-  # stays armed and re-fires when the *caller* returns too — guard on ${tmp:-}
-  # so that later firing is a no-op instead of a `set -u` abort (line-142 bug).
-  trap 'if [[ -n "${tmp:-}" ]]; then rm -rf "$tmp"; fi' RETURN
-  info "Downloading lazygit v${version} for linux_${arch}…"
-  curl -fsSL "https://github.com/jesseduffield/lazygit/releases/download/v${version}/lazygit_${version}_linux_${arch}.tar.gz" \
-    -o "$tmp/lazygit.tar.gz"
-  tar -xzf "$tmp/lazygit.tar.gz" -C "$tmp" lazygit
-  mkdir -p "$HOME/.local/bin"
-  install -m755 "$tmp/lazygit" "$HOME/.local/bin/lazygit"
-  success "lazygit v${version} installed"
-}
-
-# ── Helper: install zellij from upstream release (Linux-only) ────────────────
-# Not in Debian apt at all (any release). Zellij ships static musl tarballs.
-install_zellij_upstream() {
-  command -v zellij &>/dev/null && { success "zellij already installed"; return; }
-  local arch
-  case "$(uname -m)" in
-    x86_64|amd64)  arch="x86_64-unknown-linux-musl"  ;;
-    aarch64|arm64) arch="aarch64-unknown-linux-musl" ;;
-    *) warn "Unsupported arch $(uname -m) — install zellij manually"; return ;;
-  esac
-  local tmp; tmp="$(mktemp -d)"
-  # RETURN traps use a single global slot (no `set -o functrace` here), so this
-  # stays armed and re-fires when the *caller* returns too — guard on ${tmp:-}
-  # so that later firing is a no-op instead of a `set -u` abort (line-142 bug).
-  trap 'if [[ -n "${tmp:-}" ]]; then rm -rf "$tmp"; fi' RETURN
-  info "Downloading zellij-${arch}.tar.gz from upstream…"
-  curl -fsSL "https://github.com/zellij-org/zellij/releases/latest/download/zellij-${arch}.tar.gz" \
-    -o "$tmp/zellij.tar.gz"
-  tar -xzf "$tmp/zellij.tar.gz" -C "$tmp" zellij
-  mkdir -p "$HOME/.local/bin"
-  install -m755 "$tmp/zellij" "$HOME/.local/bin/zellij"
-  success "zellij $("$HOME/.local/bin/zellij" --version 2>&1 | awk '{print $2}') installed"
-}
-
-# ── Helper: install neovim from upstream tarball (Linux-only) ────────────────
-# Debian 12 ships nvim 0.7.2; our nvim/lua/plugins.lua uses vim.lsp.config and
-# vim.lsp.enable which are 0.11+ APIs. Install upstream tarball into
-# ~/.local/nvim/ and symlink ~/.local/bin/nvim so it shadows /usr/bin/nvim.
-install_neovim_upstream() {
-  # Skip if a >= 0.11 nvim is already on PATH (and it's already our symlink, or
-  # the user installed something newer themselves).
-  if command -v nvim &>/dev/null; then
-    local ver; ver="$(nvim --version | head -1 | awk '{print $2}' | tr -d 'v')"
-    if [[ "$ver" =~ ^([0-9]+)\.([0-9]+) ]]; then
-      local major="${BASH_REMATCH[1]}" minor="${BASH_REMATCH[2]}"
-      if (( major > 0 )) || (( minor >= 11 )); then
-        success "nvim $ver already installed (>= 0.11) — skipping upstream install"
-        return
-      fi
-      info "nvim $ver is too old for our config (need >= 0.11) — installing upstream"
-    fi
-  fi
-
-  local arch
-  case "$(uname -m)" in
-    x86_64|amd64)  arch="x86_64" ;;
-    aarch64|arm64) arch="arm64"  ;;
-    *) warn "Unsupported arch $(uname -m) — install neovim manually"; return ;;
-  esac
-
-  local prefix="$HOME/.local/nvim"
-  local tmp; tmp="$(mktemp -d)"
-  # RETURN traps use a single global slot (no `set -o functrace` here), so this
-  # stays armed and re-fires when the *caller* returns too — guard on ${tmp:-}
-  # so that later firing is a no-op instead of a `set -u` abort (line-142 bug).
-  trap 'if [[ -n "${tmp:-}" ]]; then rm -rf "$tmp"; fi' RETURN
-  info "Downloading nvim-linux-$arch.tar.gz from neovim/neovim releases…"
-  curl -fsSL "https://github.com/neovim/neovim/releases/latest/download/nvim-linux-$arch.tar.gz" \
-    -o "$tmp/nvim.tar.gz"
-  rm -rf "$prefix"
-  mkdir -p "$prefix"
-  tar -xzf "$tmp/nvim.tar.gz" -C "$prefix" --strip-components=1
-
-  mkdir -p "$HOME/.local/bin"
-  ln -sf "$prefix/bin/nvim" "$HOME/.local/bin/nvim"
-  success "nvim $("$HOME/.local/bin/nvim" --version | head -1 | awk '{print $2}') installed at $prefix"
 }
 
 # ── Helper: install ghostty terminfo into ~/.terminfo (Linux-only) ────────────
@@ -468,7 +282,7 @@ install_ghostty_terminfo() {
 # ── Helper: install Nerd Fonts into ~/.local/share/fonts (Linux-only) ─────────
 install_nerd_fonts_user() {
   local fonts_dir="$HOME/.local/share/fonts"
-  if fc-list 2>/dev/null | grep -qi "FiraCode Nerd Font"; then
+  if grep -qi "FiraCode Nerd Font" < <(fc-list 2>/dev/null); then
     success "FiraCode Nerd Font already installed"
     return
   fi

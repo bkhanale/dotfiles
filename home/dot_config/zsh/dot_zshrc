@@ -1,24 +1,58 @@
-# ~/.config/zsh/.zshrc — interactive shell bootstrap
+# ~/.config/zsh/.zshrc: interactive shell bootstrap
 # Thin orchestration file: sets up completion, sources conf.d/*, inits tools.
 
-# ── Completion ────────────────────────────────────────────────────────────────
-# Cache zcompdump in XDG cache dir (not ~/), regenerate at most once per day
-zsh_cache="$XDG_CACHE_HOME/zsh"
-[[ -d "$zsh_cache" ]] || mkdir -p "$zsh_cache"
+# ── Caches ────────────────────────────────────────────────────────────────────
+# Everything below $_zsh_cache is made by this file and can be deleted at any time.
+zmodload -F zsh/stat b:zstat
+_zsh_cache="$XDG_CACHE_HOME/zsh"
+[[ -d "$_zsh_cache" ]] || mkdir -p "$_zsh_cache"
 
+# _cached NAME COMMAND [ARGUMENT...]: source the output of COMMAND from a cache.
+# The first line of the cache names the program file and its change time. A tool
+# update changes one of them, and then the next shell makes the cache again. The
+# modification time is no help: packages set it to the time of their build.
+_cached() {
+  local file="$_zsh_cache/$1.zsh" bin="${commands[$2]:A}" key line output
+  local -a changed
+  shift
+  [[ -n "$bin" ]] && zstat -A changed +ctime "$bin" || return 0
+  key="# $bin $changed $*"
+  [[ -r "$file" ]] && IFS= read -r line < "$file"
+  if [[ "$line" != "$key" ]] && output="$("$@" 2>/dev/null)" && [[ -n "$output" ]]; then
+    print -r -- "$key"$'\n'"$output" >| "$file.$$" && mv -f "$file.$$" "$file" && zcompile "$file"
+  fi
+  [[ -r "$file" ]] && source "$file"
+}
+
+# ── Completion ────────────────────────────────────────────────────────────────
+# The dump is made again when a completion folder changed after it.
+fpath=("$XDG_DATA_HOME/zsh/site-functions" $fpath)
 autoload -Uz compinit
-if [[ -n "$zsh_cache/zcompdump"(#qN.mh+24) ]]; then
-  compinit -d "$zsh_cache/zcompdump"
-else
-  compinit -C -d "$zsh_cache/zcompdump"
-fi
-unset zsh_cache
+() {
+  local dump="$_zsh_cache/zcompdump" dir
+  local -a made changed
+  zstat -A made +mtime "$dump" 2>/dev/null
+  for dir in $fpath; do
+    [[ -n "$made" ]] || break
+    zstat -A changed +ctime "$dir" 2>/dev/null && (( changed[1] >= made[1] )) && made=()
+  done
+  if [[ -n "$made" ]]; then
+    compinit -C -d "$dump"
+  else
+    rm -f "$dump" "$dump.zwc"
+    compinit -d "$dump"
+    zcompile "$dump"
+  fi
+}
 
 # ── Source conf.d modules ─────────────────────────────────────────────────────
 # Files are sourced in alphabetical order; prefix with numbers to force order.
 if [[ -d "$ZDOTDIR/conf.d" ]]; then
   for _file in "$ZDOTDIR/conf.d/"*.zsh; do
-    [[ -r "$_file" ]] && source "$_file"
+    [[ -r "$_file" ]] || continue
+    # zsh reads FILE.zwc in place of FILE, but only if it is not older.
+    [[ "$_file.zwc" -nt "$_file" ]] || zcompile "$_file" 2>/dev/null
+    source "$_file"
   done
   unset _file
 fi
@@ -41,7 +75,9 @@ elif [[ -f /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
 fi
 
 # ── Starship prompt ───────────────────────────────────────────────────────────
-command -v starship &>/dev/null && eval "$(starship init zsh)"
+_cached starship starship init zsh --print-full-init
+unset -f _cached
+unset _zsh_cache
 
 # ── Per-machine overrides (gitignored, chezmoi-ignored) ──────────────────────
 # Sourced last so they win over everything in conf.d/*.
