@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# bw-get: read-only access to the Bitwarden vault for AI agents.
+# bw-get: access to the Bitwarden vault for AI agents: read items and create logins.
 #
 #   bw-get search TERM            id, name, folder, username, URIs of matching items
 #   bw-get FIELD ID               one value; FIELD: password username totp uri notes item
+#   bw-get create NAME URI USER   new login with a generated password; prints its id
+#   ... | bw-get create NAME URI USER -   the same, with the password from stdin
 #   bw-get status | sync
 #
-# Agents use this, not raw `bw`, so they cannot edit or delete items, and a
-# search never returns secret values. It reads the session key that
+# Agents use this, not raw `bw`, so they cannot edit or delete items, and
+# search and create never print secret values. It reads the session key that
 # `bw-signin` (= `bw-unlock`) writes, so it never needs the master
 # password and never prompts.
 set -euo pipefail
@@ -15,7 +17,7 @@ session_file="${XDG_STATE_HOME:-$HOME/.local/state}/bw/session"
 bw="$HOME/.local/bin/bw"
 
 usage() {
-  sed -n '4,6s/^# \{0,1\}//p' "$0" >&2
+  sed -n '4,8s/^# \{0,1\}//p' "$0" >&2
   exit 2
 }
 
@@ -65,6 +67,23 @@ case $cmd in
   password | username | totp | uri | notes | item)
     (($# == 1)) || usage
     run_bw get "$cmd" "$1"
+    ;;
+  create)
+    (($# == 3)) || [[ $# == 4 && $4 == - ]] || usage
+    [[ -n $1 && -n $3 ]] || usage
+    [[ $2 =~ ^https?://[^/]+ ]] || die "URI must start with http:// or https://"
+    if (($# == 4)); then
+      password=$(cat)
+    else
+      password=$(run_bw generate --uppercase --lowercase --number --special --length 24)
+    fi
+    [[ -n $password ]] || die "the password is empty"
+    # printf is a shell builtin, so the password is in no argument list.
+    printf '%s' "$password" |
+      jq -Rsc --arg name "$1" --arg uri "$2" --arg user "$3" \
+        '{type: 1, name: $name, login: {uris: [{uri: $uri}], username: $user, password: .}} | @base64' -r |
+      run_bw create item |
+      jq -er .id
     ;;
   status)
     (($# == 0)) || usage
