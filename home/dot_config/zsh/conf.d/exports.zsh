@@ -40,6 +40,8 @@ elif [[ -x /usr/local/bin/brew ]]; then
   export HOMEBREW_PREFIX="/usr/local"
   eval "$(/usr/local/bin/brew shellenv)"
 fi
+# brew shellenv puts Homebrew first. Its Node must not hide the one of the project.
+[[ -z "$HOMEBREW_PREFIX" ]] || export PATH="$HOME/.local/bin:$PATH"
 
 # ── FZF defaults ──────────────────────────────────────────────────────────────
 if command -v fd &>/dev/null; then

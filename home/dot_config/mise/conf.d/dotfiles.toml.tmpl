@@ -1,6 +1,6 @@
 # ~/.config/mise/conf.d/dotfiles.toml: made by chezmoi. The tools of this machine
 # only are in ~/.config/mise/config.toml (`mise use -g`), which wins over this file.
-# mise-links puts all of them in ~/.local/bin.
+# mise-links puts all of them in ~/.local/bin. On macOS this file has only Node.
 
 [settings]
 # No wait for new releases: mise holds them back for 24 hours by default.
@@ -20,8 +20,9 @@ idiomatic_version_file_disable_files = ["node:package.json"]
 
 [tools]
 {{- if ne (get . "kind") "agent" }}
-node = "lts"
+node = "{{ if eq .chezmoi.os "darwin" }}latest{{ else }}lts{{ end }}"
 {{- end }}
+{{- if ne .chezmoi.os "darwin" }}
 bat = "latest"
 chezmoi = "latest"
 delta = "latest"
@@ -38,3 +39,4 @@ shellcheck = "latest"
 starship = "latest"
 zellij = "latest"
 zoxide = "latest"
+{{- end }}
