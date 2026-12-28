@@ -25,8 +25,8 @@ brew "jq"
 brew "yq"
 
 # ── Agent tooling ─────────────────────────────────────────────────────────────
-# Runtime and package manager for the globally installed ccstatusline renderer.
-brew "node"
+# mise supplies Node: each project gets the version in its .nvmrc or .node-version.
+brew "mise"
 
 # ── Editor ────────────────────────────────────────────────────────────────────
 brew "neovim"

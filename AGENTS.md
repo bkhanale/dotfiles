@@ -116,8 +116,8 @@ Package sources: macOS `Brewfile`, Arch `packages.arch.txt`, Debian/Ubuntu
 | chezmoi | brew | pacman | upstream installer → `~/.local/bin`, then mise |
 | starship/zoxide/zellij/fzf/eza/bat/fd/ripgrep/delta/lazygit/direnv/jq/shellcheck | brew | pacman | mise (see below) |
 | neovim | brew | pacman | mise (need ≥0.11 for `vim.lsp.config`) |
-| gh / nodejs | brew | pacman | vendor apt repos: GitHub CLI, NodeSource LTS (bundles npm; never list Debian `npm`) |
-| Node | brew | pacman | mise. `/usr/bin/node` (NodeSource) is only for services |
+| gh / nodejs | brew (gh only) | pacman | vendor apt repos: GitHub CLI, NodeSource LTS (bundles npm; never list Debian `npm`) |
+| Node | mise (brew) | pacman | mise. `/usr/bin/node` (NodeSource) is only for services |
 | native build deps | Xcode CLT | base-devel | build-essential |
 | ghostty | brew cask | pacman | not packaged (install manually only if local terminal wanted) |
 | cmux | brew cask (macOS-only) | — | — |
@@ -143,6 +143,18 @@ sessions with `TERM=xterm-ghostty`.
   `config.toml`: then `mise-links` links Node directly.
 - nvm loads only when you call `nvm`. Its versions stay in `~/.nvm`.
 - `yq` stays the apt package. The `yq` of mise is a different program.
+
+## mise (macOS)
+
+- mise supplies only Node, and Homebrew supplies the other tools. The default is the newest
+  Node. `.nvmrc` and `.node-version` select the version of a project.
+- `run_onchange_after_install-mise-node.sh.tmpl` links `node`, `npm` and `npx` in
+  `~/.local/bin` to mise. Do not put the shims folder first: it also has shims for Python,
+  Ruby and Java if mise has them.
+- `~/.local/bin` must come before Homebrew, whose Node is a dependency of other formulas.
+  `brew shellenv` (`exports.zsh`) and path_helper (`.zprofile`) change that order.
+- `corepack` in `~/.local` supplies pnpm and yarn, because Node 25 and later do not have it.
+- Node before version 16 has no Apple Silicon build. It needs Rosetta and an x64 build.
 
 ## SSH
 

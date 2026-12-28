@@ -53,9 +53,16 @@ install-agent-browser.sh
 {{- end }}
 
 {{- $release := get .chezmoi "osRelease" | default dict }}
+{{- if ne .chezmoi.os "darwin" }}
+.config/zsh/.zprofile
+install-mise-node.sh
+{{- end }}
 {{- if not (has (get $release "id") (list "debian" "ubuntu")) }}
-# macOS and Arch have new versions in their own package sources
+# macOS and Arch have new versions in their own package sources. On macOS, mise
+# supplies only Node.
+{{- if ne .chezmoi.os "darwin" }}
 .config/mise
+{{- end }}
 .local/bin/mise-links
 update-mise.sh
 install-mise-tools.sh

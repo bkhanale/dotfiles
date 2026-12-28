@@ -1,0 +1,4 @@
+# ~/.config/zsh/.zprofile: login shells. macOS runs path_helper after ~/.zshenv, and it
+# puts Homebrew before ~/.local/bin. Then `zsh -lc` gets the wrong Node.
+typeset -U path
+path=("$HOME/.local/bin" $path)

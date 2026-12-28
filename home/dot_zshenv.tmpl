@@ -9,8 +9,8 @@ export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 
 # ── PATH ─────────────────────────────────────────────────────────────────────
-# ~/.local/bin is first: mise-links puts Node and the other tools there, so all
-# shells and all agents find them. The mise shims are last: they supply only
+# ~/.local/bin is first: it has the links to mise for Node, so all shells and all
+# agents get the version of the project. The mise shims are last: they supply only
 # commands that a repository pins or that `npm install -g` adds.
 typeset -U path
 path=("$HOME/.local/bin" $path "$XDG_DATA_HOME/mise/shims")

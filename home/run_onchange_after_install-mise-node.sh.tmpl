@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# macOS: install the default Node with mise and link its commands into ~/.local/bin. A
+# link to mise starts the version of the project, and installs it if it is missing.
+# Config: {{ include "dot_config/mise/conf.d/dotfiles.toml.tmpl" | sha256sum }}
+set -euo pipefail
+
+PATH=$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH
+if ! command -v mise >/dev/null; then
+  echo "mise is not installed. Run brew bundle, then chezmoi apply" >&2
+  exit 0
+fi
+cd "$HOME"
+mise install --yes node
+mkdir -p "$HOME/.local/bin"
+mise=$(command -v mise)
+for name in node npm npx; do
+  ln -sf "$mise" "$HOME/.local/bin/$name"
+done
+
+# Node 25 and later have no corepack. One copy supplies pnpm and yarn for all versions.
+for package in corepack ccstatusline; do
+  [[ -d $HOME/.local/lib/node_modules/$package ]] ||
+    npm install --global --prefix "$HOME/.local" --no-fund --no-audit "$package@latest"
+done
+corepack enable --install-directory "$HOME/.local/bin"

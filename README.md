@@ -194,7 +194,7 @@ curl -fsSL https://chatgpt.com/codex/install.sh | sh
 # Antigravity CLI (macOS / Linux)
 curl -fsSL https://antigravity.google/install.sh | bash
 
-# Status-line renderer (Claude Code & Antigravity CLI)
+# Status-line renderer (Claude Code & Antigravity CLI). On macOS, chezmoi apply installs it.
 npm install -g --prefix ~/.local ccstatusline
 ```
 
